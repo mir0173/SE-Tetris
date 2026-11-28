@@ -7,9 +7,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.Cursor;
 import javafx.scene.control.Label;
@@ -18,9 +18,9 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.FontWeight;
-import javafx.util.Duration;
 
 import tetris.model.GameCommand;
 import tetris.model.Difficulty;
@@ -30,25 +30,32 @@ import tetris.settings.WindowSize;
 
 // AI-assisted code start
 /**
- * 설정 화면. 키보드만으로 화면 크기, 색맹 모드, 키 설정을 바꾸고
+ * 설정 화면. 키보드만으로 화면 크기, 색맹 모드, 효과 줄이기, 난이도, 키 설정을 바꾸고
  * 기본값 복원과 스코어보드 초기화를 할 수 있다.
  * 설정이 바뀔 때마다 새 설정을 onChange 로 알린다.
+ *
+ * 화면은 두 칸이다. 왼쪽은 화면·게임·관리 묶음, 오른쪽은 키 묶음이고 그 아래에 "메뉴로" 버튼이 있다.
+ * 방향키 네 개는 줄을 고르기만 한다(←/→는 옆 칸으로). 값은 Enter를 누른 뒤 ←/→로 바꾸고,
+ * Enter로 확정하거나 ESC로 되돌린다. 마우스로 줄을 누르면 지금처럼 바로 바뀐다.
  */
 public class JavaFxSettingsView {
 
     private static final long CLICK_COOLDOWN_NANOS = 150_000_000L;
-    private static final String CONTENT_ID = "settings-content"; // AI-assisted (redesign)
-    private static final double SETTINGS_WIDTH = 500;
-    private static final double SETTINGS_HEIGHT = 680; // AI-assisted (redesign) 키 안내 줄 자리만큼 키움
-    private static final double ROOT_SPACING = 4; // AI-assisted (redesign)
-    private static final double TITLE_FONT_SIZE = 22; // AI-assisted (redesign)
-    private static final double ROOT_PADDING = 25;
-    private static final double ROW_FONT_SIZE = 18;
-    private static final double SHAKE_DISTANCE = 8;
-    private static final double SHAKE_STEP_MILLIS = 50;
+    private static final String CONTENT_ID = "settings-content";
+    private static final String TITLE_ID = "settings-title";
+    private static final String MESSAGE_ID = "settings-message";
+    private static final String ERROR_STYLE_CLASS = "settings-message-error";
+    private static final double SETTINGS_WIDTH = 680;
+    private static final double MESSAGE_MIN_HEIGHT = 22; // 안내가 없을 때도 자리를 잡아 둬 화면 높이가 변하지 않게
+    private static final double ROOT_SPACING = 12;
+    private static final double TITLE_FONT_SIZE = 22;
+    private static final double ROOT_PADDING = 22;
+    private static final double COLUMN_GAP = 28;
+    private static final double COLUMN_WIDTH = 300;
+    private static final double ROW_SPACING = 2;
+    private static final double GROUP_GAP = 10;
     private static final double BUTTON_WIDTH = 200;
     private static final double BUTTON_HEIGHT = 40;
-    private static final int SHAKE_CYCLE_COUNT = 6;
     private static final int NO_CONFIRMING_ROW = -1;
     private static final KeyCode CONFIRM_KEY = KeyCode.Y;
     private static final KeyCode CAPTURE_START_KEY = KeyCode.ENTER;
@@ -76,61 +83,69 @@ public class JavaFxSettingsView {
         GameCommand.QUIT_GAME, "게임 종료"
     );
 
+    // 줄 번호 = ↑/↓로 움직이는 순서
     private static final int WINDOW_SIZE_ROW = 0;
     private static final int COLOR_BLIND_ROW = 1;
-    private static final int DIFFICULTY_ROW = 2;
-    private static final int FIRST_KEY_ROW = 3;
-    private static final int BATTLE_KEYS_ROW = FIRST_KEY_ROW + KEY_COMMANDS.size(); // AI-assisted (T17)
-    private static final int RESET_DEFAULTS_ROW = BATTLE_KEYS_ROW + 1;
-    private static final int RESET_SCOREBOARD_ROW = RESET_DEFAULTS_ROW + 1;
-    private static final int BACK_ROW = RESET_SCOREBOARD_ROW + 1;
-    private static final int ROW_COUNT = BACK_ROW + 1;
+    private static final int REDUCED_EFFECTS_ROW = 2;
+    private static final int DIFFICULTY_ROW = 3;
+    private static final int RESET_DEFAULTS_ROW = 4;
+    private static final int RESET_SCOREBOARD_ROW = 5;
+    private static final int FIRST_KEY_ROW = 6;
+    private static final int BATTLE_KEYS_ROW = FIRST_KEY_ROW + KEY_COMMANDS.size();
+    private static final int BACK_ROW = BATTLE_KEYS_ROW + 1;
 
-    private static final String WINDOW_SIZE_TEXT = "화면 크기: ";
-    private static final String DIFFICULTY_TEXT = "난이도: ";
-    private static final String COLOR_BLIND_TEXT = "색맹 모드: ";
-    private static final String BATTLE_KEYS_ROW_TEXT = "대전 키 설정"; // AI-assisted (T17)
+    private static final String TITLE_TEXT = "설정";
+    private static final String DISPLAY_GROUP_TEXT = "화면";
+    private static final String GAME_GROUP_TEXT = "게임";
+    private static final String MANAGE_GROUP_TEXT = "관리";
+    private static final String KEYS_GROUP_TEXT = "키 (1인 게임)";
+    private static final String WINDOW_SIZE_TEXT = "화면 크기";
+    private static final String COLOR_BLIND_TEXT = "색맹 모드";
+    private static final String REDUCED_EFFECTS_TEXT = "효과 줄이기";
+    private static final String DIFFICULTY_TEXT = "난이도";
+    private static final String BATTLE_KEYS_ROW_TEXT = "대전 키 설정";
+    private static final String OPEN_TEXT = "열기";
     private static final String RESET_DEFAULTS_ROW_TEXT = "기본값으로 되돌리기";
     private static final String RESET_DEFAULTS_CONFIRMATION_TEXT =
         "기본값으로 되돌리기: 정말 되돌리려면 Y, 취소는 ESC";
     private static final String RESET_SCOREBOARD_ROW_TEXT = "스코어보드 초기화";
     private static final String RESET_SCOREBOARD_CONFIRMATION_TEXT =
         "스코어보드 초기화: 정말 지우려면 Y, 취소는 ESC";
+    private static final String CONFIRM_VALUE_TEXT = "Y / ESC";
     private static final String BACK_ROW_TEXT = "메뉴로";
     private static final String SMALL_SIZE_TEXT = "작게";
     private static final String MEDIUM_SIZE_TEXT = "보통";
     private static final String LARGE_SIZE_TEXT = "크게";
     private static final String ON_TEXT = "켜짐";
     private static final String OFF_TEXT = "꺼짐";
-    private static final String SELECTED_MARKER = "▶ ";
-    private static final String UNSELECTED_MARKER = "   ";
-    private static final String KEY_SEPARATOR = ": ";
     private static final String WAITING_KEY_TEXT = "키를 누르세요...";
-    private static final String UNASSIGNED_KEY_TEXT = "없음";
     private static final String EMPTY_TEXT = "";
     private static final String CONFLICT_MESSAGE_FORMAT = "'%s'에 이미 배정된 키입니다";
     private static final String DEFAULTS_RESET_MESSAGE = "기본값으로 되돌렸습니다";
     private static final String SCOREBOARD_RESET_MESSAGE = "스코어보드를 초기화했습니다";
-    private static final String CONFLICT_STYLE = "-fx-text-fill: red;";
-    private static final String NORMAL_STYLE = "";
+
+    private static final List<String> ROW_IDS = createRowIds();
 
     private final Scene scene;
-    private final List<Label> rowLabels = new ArrayList<>();
+    private final List<SettingsRow> rows = new ArrayList<>(); // 메뉴로(버튼)를 뺀 줄들 (줄 번호 = 목록 번호)
     private final Label messageLabel = new Label();
     private final Button backButton = new Button(BACK_ROW_TEXT);
     private final KeyBindingValidator keyBindingValidator = new KeyBindingValidator();
     private final Consumer<GameSettings> onChange;
     private final Runnable onResetScoreboard;
-    private final Runnable onOpenBattleKeys; // AI-assisted (T17)
+    private final Runnable onOpenBattleKeys;
     private final Runnable onBack;
 
     private GameSettings settings;
+    private final GridNavigator navigator = createNavigator();
+    private final KeyHintBar keyHints = new KeyHintBar();
     private int selectedIndex = 0;
     private int confirmingRow = NO_CONFIRMING_ROW;
     private long lastMouseClickNanos = System.nanoTime() - CLICK_COOLDOWN_NANOS;
     private boolean waitingForKey = false;
-    private boolean captureStartKeyHeld = false;
-    private TranslateTransition shakeAnimation;
+    private boolean captureStartKeyHeld = false; // Enter로 키 입력 대기·값 바꾸기를 시작한 뒤 Enter를 아직 떼지 않음
+    private boolean editingValue = false; // Enter를 눌러 ←/→로 값을 바꾸는 중
+    private GameSettings settingsBeforeEdit; // ESC로 되돌릴 값
 
     /**
      * 설정 화면을 구성한다.
@@ -154,71 +169,134 @@ public class JavaFxSettingsView {
         this.onOpenBattleKeys = onOpenBattleKeys;
         this.onBack = onBack;
 
-        VBox root = new VBox(ROOT_SPACING);
-        root.setId(CONTENT_ID); // AI-assisted (redesign)
-        root.setAlignment(Pos.CENTER);
-        root.setPadding(new Insets(ROOT_PADDING));
-        root.setFocusTraversable(true);
-        Label title = new Label("설정");
-        title.setFont(Theme.uiFont(FontWeight.BOLD, TITLE_FONT_SIZE)); // AI-assisted (redesign)
-        root.getChildren().add(title);
-
         for (int i = 0; i < BACK_ROW; i++) {
-            int rowIndex = i;
-
-            Label rowLabel = new Label();
-            rowLabel.setFont(Theme.uiFont(ROW_FONT_SIZE)); // AI-assisted (redesign)
-            rowLabel.setMaxWidth(Double.MAX_VALUE);
-            rowLabel.setAlignment(Pos.CENTER);
-            rowLabel.setCursor(Cursor.HAND);
-
-            rowLabel.setOnMouseClicked(event -> {
-                if (event.getButton() != MouseButton.PRIMARY) {
-                    return;
-                }
-
-                long now = System.nanoTime();
-
-                if (now - lastMouseClickNanos >= CLICK_COOLDOWN_NANOS) {
-                    lastMouseClickNanos = now;
-                    handleRowClick(rowIndex);
-                }
-
-                event.consume();
-            });
-
-            rowLabels.add(rowLabel);
-            root.getChildren().add(rowLabel);
+            rows.add(createRow(i));
         }
 
+        VBox leftColumn = createColumn(
+            SettingsRow.createGroupTitle(DISPLAY_GROUP_TEXT),
+            rows.get(WINDOW_SIZE_ROW), rows.get(COLOR_BLIND_ROW), rows.get(REDUCED_EFFECTS_ROW));
+        leftColumn.getChildren().add(createGroup(GAME_GROUP_TEXT, DIFFICULTY_ROW, DIFFICULTY_ROW));
+        leftColumn.getChildren().add(createGroup(MANAGE_GROUP_TEXT, RESET_DEFAULTS_ROW, RESET_SCOREBOARD_ROW));
+
+        VBox rightColumn = createColumn(SettingsRow.createGroupTitle(KEYS_GROUP_TEXT));
+        for (int i = FIRST_KEY_ROW; i <= BATTLE_KEYS_ROW; i++) {
+            rightColumn.getChildren().add(rows.get(i));
+        }
+
+        HBox columns = new HBox(COLUMN_GAP, leftColumn, rightColumn);
+        columns.setAlignment(Pos.TOP_CENTER);
+
+        Label title = new Label(TITLE_TEXT);
+        title.setId(TITLE_ID);
+        title.setFont(Theme.uiFont(FontWeight.BOLD, TITLE_FONT_SIZE));
+
+        backButton.setId(ROW_IDS.get(BACK_ROW));
         backButton.setPrefSize(BUTTON_WIDTH, BUTTON_HEIGHT);
         backButton.setMaxWidth(BUTTON_WIDTH);
         backButton.setFocusTraversable(false);
         backButton.setCursor(Cursor.HAND);
         backButton.setOnAction(event -> handleRowClick(BACK_ROW));
 
-        root.getChildren().addAll(backButton, messageLabel);
+        messageLabel.setId(MESSAGE_ID);
+        messageLabel.setFont(Theme.uiFont(14));
+        messageLabel.setMinHeight(MESSAGE_MIN_HEIGHT);
+
+        VBox root = new VBox(ROOT_SPACING, title, columns, backButton, messageLabel);
+        root.setId(CONTENT_ID);
+        root.setAlignment(Pos.TOP_CENTER);
+        root.setPadding(new Insets(ROOT_PADDING));
+        root.setFocusTraversable(true);
 
         refreshRows();
 
-        // AI-assisted code start (redesign)
-        KeyHintBar keyHints = new KeyHintBar()
-            .add("이동", "UP", "DOWN")
-            .add("값 변경", "LEFT", "RIGHT")
-            .add("선택·키 바꾸기", "ENTER")
-            .add("메뉴로", "ESCAPE");
         BorderPane frame = new BorderPane(root);
         frame.setBottom(keyHints);
 
-        scene = new Scene(frame, SETTINGS_WIDTH, SETTINGS_HEIGHT);
+        // 높이는 숫자로 정하지 않고 내용에 맞춘다 (글꼴·화면 배율이 달라도 아래가 잘리지 않게)
+        frame.setPrefWidth(SETTINGS_WIDTH);
+        scene = new Scene(frame);
         Theme.apply(scene);
-        // AI-assisted code end
         scene.addEventHandler(KeyEvent.KEY_PRESSED, this::handleKey);
         scene.addEventHandler(KeyEvent.KEY_RELEASED, this::handleKeyReleased);
     }
 
     public Scene getScene() {
         return scene;
+    }
+
+    /**
+     * 줄마다 붙는 노드 ID. 순서는 ↑/↓로 움직이는 순서와 같다 (마지막은 "메뉴로" 버튼)
+     */
+    static List<String> getRowIds() {
+        return ROW_IDS;
+    }
+
+    // 왼쪽 칸(화면~스코어보드 초기화), 오른쪽 칸(키 9개 + 대전 키), 아래 줄(메뉴로)
+    private static GridNavigator createNavigator() {
+        List<Integer> left = new ArrayList<>();
+        for (int row = WINDOW_SIZE_ROW; row < FIRST_KEY_ROW; row++) {
+            left.add(row);
+        }
+        List<Integer> right = new ArrayList<>();
+        for (int row = FIRST_KEY_ROW; row <= BATTLE_KEYS_ROW; row++) {
+            right.add(row);
+        }
+        return new GridNavigator(List.of(left, right), List.of(BACK_ROW), WINDOW_SIZE_ROW);
+    }
+
+    private static List<String> createRowIds() {
+        List<String> ids = new ArrayList<>(List.of(
+            "settings-window-size",
+            "settings-color-blind",
+            "settings-reduced-effects",
+            "settings-difficulty",
+            "settings-reset-defaults",
+            "settings-reset-scoreboard"));
+        for (GameCommand command : KEY_COMMANDS) {
+            ids.add("settings-key-" + command.name());
+        }
+        ids.add("settings-battle-keys");
+        ids.add("settings-back");
+        return List.copyOf(ids);
+    }
+
+    private SettingsRow createRow(int rowIndex) {
+        SettingsRow row = new SettingsRow();
+        row.setId(ROW_IDS.get(rowIndex));
+        row.setCursor(Cursor.HAND);
+        row.setOnMouseClicked(event -> {
+            if (event.getButton() != MouseButton.PRIMARY) {
+                return;
+            }
+
+            long now = System.nanoTime();
+
+            if (now - lastMouseClickNanos >= CLICK_COOLDOWN_NANOS) {
+                lastMouseClickNanos = now;
+                handleRowClick(rowIndex);
+            }
+
+            event.consume();
+        });
+        return row;
+    }
+
+    private VBox createColumn(Node... children) {
+        VBox column = new VBox(ROW_SPACING, children);
+        column.setPrefWidth(COLUMN_WIDTH);
+        column.setMinWidth(COLUMN_WIDTH);
+        return column;
+    }
+
+    // 묶음 제목 + first~last 줄. 앞 묶음과 조금 띄운다
+    private VBox createGroup(String titleText, int first, int last) {
+        VBox group = new VBox(ROW_SPACING, SettingsRow.createGroupTitle(titleText));
+        group.setPadding(new Insets(GROUP_GAP, 0, 0, 0));
+        for (int i = first; i <= last; i++) {
+            group.getChildren().add(rows.get(i));
+        }
+        return group;
     }
 
     /**
@@ -237,11 +315,17 @@ public class JavaFxSettingsView {
             return;
         }
 
+        if (editingValue) {
+            handleValueEditing(event);
+            event.consume();
+            return;
+        }
+
         switch (event.getCode()) {
-            case UP -> moveSelection(-1);
-            case DOWN -> moveSelection(1);
-            case LEFT -> changeSelectedValue(-1);
-            case RIGHT -> changeSelectedValue(1);
+            case UP -> moveSelection(navigator.moveUp());
+            case DOWN -> moveSelection(navigator.moveDown());
+            case LEFT -> moveSelection(navigator.moveLeft());
+            case RIGHT -> moveSelection(navigator.moveRight());
             case ENTER -> activateSelectedRow(true);
             case ESCAPE -> onBack.run();
             default -> {
@@ -258,29 +342,70 @@ public class JavaFxSettingsView {
         }
     }
 
-    private void moveSelection(int direction) {
+    private void moveSelection(int row) {
         clearConflict();
-        selectedIndex = Math.floorMod(selectedIndex + direction, ROW_COUNT);
+        selectedIndex = row;
         refreshRows();
     }
 
+    // 값 바꾸는 중: ←/→로 바꾸고, Enter로 확정, ESC로 바꾸기 전 값으로 되돌린다. 다른 키는 무시한다
+    private void handleValueEditing(KeyEvent event) {
+        switch (event.getCode()) {
+            case LEFT -> changeSelectedValue(-1);
+            case RIGHT -> changeSelectedValue(1);
+            case ENTER -> {
+                if (!captureStartKeyHeld) {
+                    finishValueEditing(false);
+                }
+            }
+            case ESCAPE -> finishValueEditing(true);
+            default -> {
+            }
+        }
+    }
+
+    private void startValueEditing(boolean startedByKeyboard) {
+        editingValue = true;
+        captureStartKeyHeld = startedByKeyboard;
+        settingsBeforeEdit = settings;
+        refreshRows();
+    }
+
+    private void finishValueEditing(boolean cancel) {
+        editingValue = false;
+        GameSettings original = settingsBeforeEdit;
+        settingsBeforeEdit = null;
+        if (cancel && original != settings) {
+            updateSettings(original);
+        } else {
+            refreshRows();
+        }
+    }
+
     /**
- * 클릭한 행을 선택하고 실행한다.
- * 초기화 재확인 중에는 다른 행을 실행하지 않는다.
- *
- * @param rowIndex 클릭한 행 번호
- */
+     * 클릭한 행을 선택하고 실행한다.
+     * 초기화 재확인 중에는 다른 행을 실행하지 않는다.
+     *
+     * @param rowIndex 클릭한 행 번호
+     */
     private void handleRowClick(int rowIndex) {
         if (confirmingRow != NO_CONFIRMING_ROW) {
             return;
         }
 
         waitingForKey = false;
+        editingValue = false;
+        settingsBeforeEdit = null;
         captureStartKeyHeld = false;
         clearConflict();
 
+        navigator.select(rowIndex);
         selectedIndex = rowIndex;
-        activateSelectedRow(false);
+        if (isValueRow(rowIndex)) {
+            changeSelectedValue(1); // 클릭은 Enter 없이 바로 다음 값으로 바꾼다
+        } else {
+            activateSelectedRow(false);
+        }
         refreshRows();
 
         scene.getRoot().requestFocus();
@@ -291,18 +416,16 @@ public class JavaFxSettingsView {
             changeWindowSize(direction);
         } else if (selectedIndex == COLOR_BLIND_ROW) {
             toggleColorBlindMode();
+        } else if (selectedIndex == REDUCED_EFFECTS_ROW) {
+            toggleReducedEffects();
         } else if (selectedIndex == DIFFICULTY_ROW) {
             changeDifficulty(direction);
         }
     }
 
     private void activateSelectedRow(boolean startedByKeyboard) {
-        if (selectedIndex == WINDOW_SIZE_ROW) {
-            changeWindowSize(1);
-        } else if (selectedIndex == COLOR_BLIND_ROW) {
-            toggleColorBlindMode();
-        } else if (selectedIndex == DIFFICULTY_ROW) {
-            changeDifficulty(1);
+        if (isValueRow(selectedIndex)) {
+            startValueEditing(startedByKeyboard);
         } else if (isKeyRow(selectedIndex)) {
             startKeyCapture(startedByKeyboard);
         } else if (selectedIndex == BATTLE_KEYS_ROW) {
@@ -316,23 +439,26 @@ public class JavaFxSettingsView {
 
     private void changeDifficulty(int direction) {
         Difficulty[] difficulties = Difficulty.values();
-
         int nextIndex = Math.floorMod(settings.getDifficulty().ordinal() + direction, difficulties.length);
-
-        updateSettings(new GameSettings(settings.getWindowSize(), settings.getKeyBindings(), settings.isColorBlindMode(), difficulties[nextIndex],
-                settings.getBattleKeyBindings()));
+        updateSettings(copySettings(settings.getWindowSize(), settings.getKeyBindings(),
+            settings.isColorBlindMode(), difficulties[nextIndex], settings.isReducedEffects()));
     }
 
     private void changeWindowSize(int direction) {
         WindowSize[] sizes = WindowSize.values();
         int nextIndex = Math.floorMod(settings.getWindowSize().ordinal() + direction, sizes.length);
-        updateSettings(new GameSettings(sizes[nextIndex], settings.getKeyBindings(), settings.isColorBlindMode(), settings.getDifficulty(),
-                settings.getBattleKeyBindings()));
+        updateSettings(copySettings(sizes[nextIndex], settings.getKeyBindings(),
+            settings.isColorBlindMode(), settings.getDifficulty(), settings.isReducedEffects()));
     }
 
     private void toggleColorBlindMode() {
-        updateSettings(new GameSettings(settings.getWindowSize(), settings.getKeyBindings(), !settings.isColorBlindMode(), settings.getDifficulty(),
-                settings.getBattleKeyBindings()));
+        updateSettings(copySettings(settings.getWindowSize(), settings.getKeyBindings(),
+            !settings.isColorBlindMode(), settings.getDifficulty(), settings.isReducedEffects()));
+    }
+
+    private void toggleReducedEffects() {
+        updateSettings(copySettings(settings.getWindowSize(), settings.getKeyBindings(),
+            settings.isColorBlindMode(), settings.getDifficulty(), !settings.isReducedEffects()));
     }
 
     private void changeKeyBinding(GameCommand command, String keyName) {
@@ -343,8 +469,15 @@ public class JavaFxSettingsView {
 
         Map<GameCommand, String> newKeyBindings = new HashMap<>(settings.getKeyBindings());
         newKeyBindings.put(command, keyName);
-        updateSettings(new GameSettings(settings.getWindowSize(), newKeyBindings, settings.isColorBlindMode(), settings.getDifficulty(),
-                settings.getBattleKeyBindings()));
+        updateSettings(copySettings(settings.getWindowSize(), newKeyBindings,
+            settings.isColorBlindMode(), settings.getDifficulty(), settings.isReducedEffects()));
+    }
+
+    // 대전 키는 이 화면에서 바꾸지 않으므로 그대로 옮긴다
+    private GameSettings copySettings(WindowSize windowSize, Map<GameCommand, String> keyBindings,
+            boolean colorBlindMode, Difficulty difficulty, boolean reducedEffects) {
+        return new GameSettings(windowSize, keyBindings, colorBlindMode, difficulty,
+            settings.getBattleKeyBindings(), reducedEffects);
     }
 
     private void updateSettings(GameSettings newSettings) {
@@ -391,6 +524,9 @@ public class JavaFxSettingsView {
 
     private void startConfirmation() {
         confirmingRow = selectedIndex;
+        showMessage(selectedIndex == RESET_DEFAULTS_ROW
+            ? RESET_DEFAULTS_CONFIRMATION_TEXT
+            : RESET_SCOREBOARD_CONFIRMATION_TEXT, true);
         refreshRows();
     }
 
@@ -405,14 +541,15 @@ public class JavaFxSettingsView {
 
         int confirmedRow = confirmingRow;
         confirmingRow = NO_CONFIRMING_ROW;
+        showMessage(EMPTY_TEXT, false);
 
         if (confirmed) {
             if (confirmedRow == RESET_DEFAULTS_ROW) {
                 updateSettings(GameSettings.defaults());
-                showMessage(DEFAULTS_RESET_MESSAGE, NORMAL_STYLE);
+                showMessage(DEFAULTS_RESET_MESSAGE, false);
             } else if (confirmedRow == RESET_SCOREBOARD_ROW) {
                 onResetScoreboard.run();
-                showMessage(SCOREBOARD_RESET_MESSAGE, NORMAL_STYLE);
+                showMessage(SCOREBOARD_RESET_MESSAGE, false);
             }
         }
 
@@ -420,50 +557,85 @@ public class JavaFxSettingsView {
     }
 
     private void refreshRows() {
-        backButton.setText((selectedIndex == BACK_ROW ? SELECTED_MARKER : EMPTY_TEXT) + BACK_ROW_TEXT);
-        for (int i = 0; i < rowLabels.size(); i++) {
-            String marker = i == selectedIndex ? SELECTED_MARKER : UNSELECTED_MARKER;
-            rowLabels.get(i).setText(marker + createRowText(i));
+        for (int i = 0; i < rows.size(); i++) {
+            SettingsRow row = rows.get(i);
+            row.setSelected(i == selectedIndex);
+            row.setEditing(i == selectedIndex && editingValue);
+            row.setName(createRowName(i));
+            showRowValue(row, i);
+        }
+
+        backButton.getStyleClass().remove(SettingsRow.SELECTED_STYLE_CLASS);
+        if (selectedIndex == BACK_ROW) {
+            backButton.getStyleClass().add(SettingsRow.SELECTED_STYLE_CLASS);
+        }
+        showKeyHints();
+    }
+
+    // 지금 상태에서 쓸 수 있는 키만 아래에 보여 준다
+    private void showKeyHints() {
+        keyHints.clear();
+        if (editingValue) {
+            keyHints.add("값 변경", "LEFT", "RIGHT").add("확정", "ENTER").add("취소", "ESCAPE");
+        } else if (waitingForKey) {
+            keyHints.add("새 키를 누르세요").add("취소", "ESCAPE");
+        } else if (confirmingRow != NO_CONFIRMING_ROW) {
+            keyHints.add("확인", "Y").add("취소", "ESCAPE");
+        } else {
+            keyHints.add("이동", "UP", "DOWN", "LEFT", "RIGHT").add("선택·바꾸기", "ENTER").add("메뉴로", "ESCAPE");
         }
     }
 
-    private String createRowText(int rowIndex) {
+    private String createRowName(int rowIndex) {
         if (rowIndex == WINDOW_SIZE_ROW) {
-            return WINDOW_SIZE_TEXT + getWindowSizeText(settings.getWindowSize());
+            return WINDOW_SIZE_TEXT;
         }
         if (rowIndex == COLOR_BLIND_ROW) {
-            return COLOR_BLIND_TEXT + (settings.isColorBlindMode() ? ON_TEXT : OFF_TEXT);
+            return COLOR_BLIND_TEXT;
+        }
+        if (rowIndex == REDUCED_EFFECTS_ROW) {
+            return REDUCED_EFFECTS_TEXT;
         }
         if (rowIndex == DIFFICULTY_ROW) {
-            return DIFFICULTY_TEXT + settings.getDifficulty().getDisplayName();
+            return DIFFICULTY_TEXT;
         }
         if (isKeyRow(rowIndex)) {
-            GameCommand command = KEY_COMMANDS.get(rowIndex - FIRST_KEY_ROW);
-            return createKeyRowText(command, rowIndex == selectedIndex && waitingForKey);
+            return getCommandText(KEY_COMMANDS.get(rowIndex - FIRST_KEY_ROW));
         }
         if (rowIndex == BATTLE_KEYS_ROW) {
             return BATTLE_KEYS_ROW_TEXT;
         }
         if (rowIndex == RESET_DEFAULTS_ROW) {
-            return confirmingRow == rowIndex
-                ? RESET_DEFAULTS_CONFIRMATION_TEXT
-                : RESET_DEFAULTS_ROW_TEXT;
+            return RESET_DEFAULTS_ROW_TEXT;
         }
-        if (rowIndex == RESET_SCOREBOARD_ROW) {
-            return confirmingRow == rowIndex
-                ? RESET_SCOREBOARD_CONFIRMATION_TEXT
-                : RESET_SCOREBOARD_ROW_TEXT;
-        }
-
-        return BACK_ROW_TEXT;
+        return RESET_SCOREBOARD_ROW_TEXT;
     }
 
-    private String createKeyRowText(GameCommand command, boolean waiting) {
-        String keyText = waiting
-            ? WAITING_KEY_TEXT
-            : settings.getKeyBindings().getOrDefault(command, UNASSIGNED_KEY_TEXT);
+    private void showRowValue(SettingsRow row, int rowIndex) {
+        if (rowIndex == WINDOW_SIZE_ROW) {
+            row.showValue(getWindowSizeText(settings.getWindowSize()));
+        } else if (rowIndex == COLOR_BLIND_ROW) {
+            row.showValue(getOnOffText(settings.isColorBlindMode()));
+        } else if (rowIndex == REDUCED_EFFECTS_ROW) {
+            row.showValue(getOnOffText(settings.isReducedEffects()));
+        } else if (rowIndex == DIFFICULTY_ROW) {
+            row.showValue(settings.getDifficulty().getDisplayName());
+        } else if (isKeyRow(rowIndex)) {
+            GameCommand command = KEY_COMMANDS.get(rowIndex - FIRST_KEY_ROW);
+            if (rowIndex == selectedIndex && waitingForKey) {
+                row.showWaiting(WAITING_KEY_TEXT, !settings.isReducedEffects());
+            } else {
+                row.showKey(settings.getKeyBindings().get(command));
+            }
+        } else if (rowIndex == BATTLE_KEYS_ROW) {
+            row.showValue(OPEN_TEXT);
+        } else {
+            row.showValue(confirmingRow == rowIndex ? CONFIRM_VALUE_TEXT : EMPTY_TEXT);
+        }
+    }
 
-        return getCommandText(command) + KEY_SEPARATOR + keyText;
+    private String getOnOffText(boolean on) {
+        return on ? ON_TEXT : OFF_TEXT;
     }
 
     private String getWindowSizeText(WindowSize windowSize) {
@@ -478,46 +650,40 @@ public class JavaFxSettingsView {
         return COMMAND_TEXTS.getOrDefault(command, command.name());
     }
 
+    // ←/→로 값을 고르는 줄 (화면 크기, 색맹 모드, 효과 줄이기, 난이도)
+    private boolean isValueRow(int rowIndex) {
+        return rowIndex >= WINDOW_SIZE_ROW && rowIndex <= DIFFICULTY_ROW;
+    }
+
     private boolean isKeyRow(int rowIndex) {
         return rowIndex >= FIRST_KEY_ROW && rowIndex < BATTLE_KEYS_ROW;
     }
 
     private void showConflict(GameCommand conflictCommand) {
-        showMessage(
-            String.format(CONFLICT_MESSAGE_FORMAT, getCommandText(conflictCommand)),
-            CONFLICT_STYLE
-        );
+        showMessage(String.format(CONFLICT_MESSAGE_FORMAT, getCommandText(conflictCommand)), true);
 
-        Label rowLabel = rowLabels.get(selectedIndex);
-        rowLabel.setStyle(CONFLICT_STYLE);
-        shakeRow(rowLabel);
+        SettingsRow row = rows.get(selectedIndex);
+        row.setConflict(true);
+        if (!settings.isReducedEffects()) {
+            row.shake();
+        }
     }
 
     private void clearConflict() {
-        showMessage(EMPTY_TEXT, NORMAL_STYLE);
+        showMessage(EMPTY_TEXT, false);
 
-        for (Label rowLabel : rowLabels) {
-            rowLabel.setStyle(NORMAL_STYLE);
+        for (SettingsRow row : rows) {
+            row.setConflict(false);
         }
     }
 
-    private void showMessage(String text, String style) {
+    // error가 true면 빨간 글자(충돌, 재확인 안내)
+    private void showMessage(String text, boolean error) {
         messageLabel.setText(text);
-        messageLabel.setStyle(style);
-    }
-
-    private void shakeRow(Label rowLabel) {
-        if (shakeAnimation != null) {
-            shakeAnimation.stop();
+        messageLabel.getStyleClass().remove(ERROR_STYLE_CLASS);
+        if (error) {
+            messageLabel.getStyleClass().add(ERROR_STYLE_CLASS);
         }
-
-        shakeAnimation = new TranslateTransition(Duration.millis(SHAKE_STEP_MILLIS), rowLabel);
-        shakeAnimation.setFromX(-SHAKE_DISTANCE);
-        shakeAnimation.setToX(SHAKE_DISTANCE);
-        shakeAnimation.setCycleCount(SHAKE_CYCLE_COUNT);
-        shakeAnimation.setAutoReverse(true);
-        shakeAnimation.setOnFinished(event -> rowLabel.setTranslateX(0));
-        shakeAnimation.play();
     }
 }
 // AI-assisted code end

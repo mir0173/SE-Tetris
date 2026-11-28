@@ -1017,6 +1017,68 @@ class JavaFxScoreboardViewTest {
         });
     }
 
+    // ---------- 메달, 형광펜 강조 (redesign) ----------
+
+    @Test
+    void markTopThreeRanksWithMedalsOnly() throws Exception {
+        runOnFxThread(() -> {
+            // given: 기록 4개
+            JavaFxScoreboardView view = createView(List.of(
+                    createEntry("a", 400L), createEntry("b", 300L), createEntry("c", 200L), createEntry("d", 100L)),
+                    NORMAL_NORMAL, null);
+            GridPane grid = getGrid(view);
+
+            // when / then: 1~3위 순위 칸에만 메달(금·은·동) 표시, 번호 글자는 그대로
+            for (int row = 0; row < 3; row++) {
+                Label rank = findCellLabel(grid, RANK_COLUMN, row);
+                assertTrue(rank.getStyleClass().contains(JavaFxScoreboardView.MEDAL_STYLE_CLASS), "행 " + row);
+                assertTrue(rank.getStyleClass().contains(JavaFxScoreboardView.MEDAL_STYLE_CLASSES.get(row)), "행 " + row);
+                assertEquals(String.format("%02d", row + 1), rank.getText());
+            }
+            assertFalse(findCellLabel(grid, RANK_COLUMN, 3).getStyleClass()
+                    .contains(JavaFxScoreboardView.MEDAL_STYLE_CLASS));
+        });
+    }
+
+    @Test
+    void giveNoMedalToEmptyRows() throws Exception {
+        runOnFxThread(() -> {
+            // given: 기록 1개
+            JavaFxScoreboardView view = createView(List.of(createEntry("a", 100L)), NORMAL_NORMAL, null);
+            GridPane grid = getGrid(view);
+
+            // when / then: 빈 2·3위 줄에는 메달이 없다
+            assertTrue(findCellLabel(grid, RANK_COLUMN, 0).getStyleClass()
+                    .contains(JavaFxScoreboardView.MEDAL_STYLE_CLASS));
+            for (int row = 1; row < 3; row++) {
+                assertFalse(findCellLabel(grid, RANK_COLUMN, row).getStyleClass()
+                        .contains(JavaFxScoreboardView.MEDAL_STYLE_CLASS), "행 " + row);
+            }
+        });
+    }
+
+    @Test
+    void paintWholeJustRecordedRowWithHighlight() throws Exception {
+        runOnFxThread(() -> {
+            // given: 방금 기록이 2위
+            ScoreEntry highlighted = createEntry("me", 200L);
+            JavaFxScoreboardView view = createView(List.of(
+                    createEntry("first", 300L), highlighted, createEntry("third", 100L)),
+                    NORMAL_NORMAL, highlighted.getId());
+            GridPane grid = getGrid(view);
+
+            // when / then: 2위 줄의 모든 칸(★ 포함)만 강조된다
+            for (int column = RANK_COLUMN; column <= SCORE_COLUMN + 1; column++) {
+                assertTrue(findCellLabel(grid, column, 1).getStyleClass()
+                        .contains(JavaFxScoreboardView.HIGHLIGHT_STYLE_CLASS), "열 " + column);
+            }
+            for (int column = RANK_COLUMN; column <= SCORE_COLUMN; column++) {
+                assertFalse(findCellLabel(grid, column, 0).getStyleClass()
+                        .contains(JavaFxScoreboardView.HIGHLIGHT_STYLE_CLASS), "열 " + column);
+            }
+        });
+    }
+
     // ---------- 도우미 ----------
 
     private JavaFxScoreboardView createView(

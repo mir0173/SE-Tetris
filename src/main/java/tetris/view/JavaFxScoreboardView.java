@@ -21,7 +21,6 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 
@@ -39,7 +38,8 @@ public class JavaFxScoreboardView {
     private static final double ROOT_SPACING = 12; // AI-assisted (redesign) 키 안내 줄 자리 확보
     private static final double ROOT_PADDING = 25;
     private static final double TAB_SPACING = 20;
-    private static final double COLUMN_GAP = 12;
+    private static final double COLUMN_GAP = 0; // AI-assisted (redesign) 강조 줄 배경이 끊기지 않게 칸 안쪽 여백으로 띄운다
+    private static final double CELL_PADDING = 6; // AI-assisted (redesign)
     private static final double ROW_GAP = 4; // AI-assisted (redesign)
     private static final double MENU_SPACING = 10;
     private static final double UNSELECTED_TAB_OPACITY = 0.5;
@@ -50,11 +50,18 @@ public class JavaFxScoreboardView {
     private static final double TAB_FONT_SIZE = Font.getDefault().getSize(); // AI-assisted (redesign) 탭 글자는 기본 크기
     private static final double MENU_BUTTON_WIDTH = 180;
     private static final double MENU_MARKER_SPACING = 16;
-    private static final double RANK_COLUMN_WIDTH = 36;
-    private static final double NAME_COLUMN_WIDTH = 130;
-    private static final double LEADER_COLUMN_WIDTH = 70;
-    private static final double SCORE_COLUMN_WIDTH = 90;
-    private static final double MARKER_COLUMN_WIDTH = 28;
+    private static final double RANK_COLUMN_WIDTH = 48; // AI-assisted (redesign) 칸 사이 간격(12)을 칸 폭에 넣음
+    private static final double NAME_COLUMN_WIDTH = 142;
+    private static final double LEADER_COLUMN_WIDTH = 82;
+    private static final double SCORE_COLUMN_WIDTH = 102;
+    private static final double MARKER_COLUMN_WIDTH = 34;
+    // AI-assisted code start (redesign)
+    /** 1~3위 순위 칸의 스타일 클래스 (색 + 번호로 구분, 색만으로 구분하지 않음) */
+    static final List<String> MEDAL_STYLE_CLASSES = List.of("medal-gold", "medal-silver", "medal-bronze");
+    static final String MEDAL_STYLE_CLASS = "medal";
+    static final String HIGHLIGHT_STYLE_CLASS = "score-highlight";
+    private static final String CELL_STYLE_CLASS = "score-cell";
+    // AI-assisted code end
 
     private static final String TITLE_TEXT = "★ H I G H  S C O R E ★";
     private static final String MODE_SEPARATOR_TEXT = "·";
@@ -185,7 +192,7 @@ public class JavaFxScoreboardView {
             Label modeLabel = new Label(modeText);
             if (mode == selectedMode) {
                 modeLabel.setFont(Theme.uiFont(FontWeight.BOLD, TAB_FONT_SIZE));
-                modeLabel.setBorder(new Border(new BorderStroke(Color.BLACK, BorderStrokeStyle.SOLID,
+                modeLabel.setBorder(new Border(new BorderStroke(BlockRenderer.INK, BorderStrokeStyle.SOLID,
                     CornerRadii.EMPTY, new BorderWidths(0, 0, UNDERLINE_WIDTH, 0))));
             } else {
                 modeLabel.setOpacity(UNSELECTED_TAB_OPACITY);
@@ -203,7 +210,7 @@ public class JavaFxScoreboardView {
             Label difficultyLabel = new Label(difficulty.name());
             if (difficulty == currentCategory.difficulty()) {
                 difficultyLabel.setFont(Theme.uiFont(FontWeight.BOLD, TAB_FONT_SIZE));
-                difficultyLabel.setBorder(new Border(new BorderStroke(Color.BLACK, BorderStrokeStyle.SOLID,
+                difficultyLabel.setBorder(new Border(new BorderStroke(BlockRenderer.INK, BorderStrokeStyle.SOLID,
                     CornerRadii.EMPTY, new BorderWidths(0, 0, UNDERLINE_WIDTH, 0))));
             } else {
                 difficultyLabel.setOpacity(UNSELECTED_TAB_OPACITY);
@@ -230,7 +237,7 @@ public class JavaFxScoreboardView {
             boolean hasEntry = row < entries.size();
             ScoreEntry entry = hasEntry ? entries.get(row) : null;
 
-            Label rankLabel = createCell(String.format("%02d", row + 1), Pos.CENTER_RIGHT);
+            Label rankLabel = createCell(String.format("%02d", row + 1), Pos.CENTER); // AI-assisted (redesign) 메달 칸 가운데
             Label nameLabel = createCell(hasEntry ? entry.getName() : EMPTY_NAME_TEXT,
                 Pos.CENTER_LEFT);
             Label leaderLabel = createCell(LEADER_TEXT, Pos.CENTER);
@@ -249,9 +256,19 @@ public class JavaFxScoreboardView {
             scoreGrid.add(leaderLabel, LEADER_COLUMN, row);
             scoreGrid.add(scoreLabel, SCORE_COLUMN, row);
 
-            if (row + 1 == highlightedRank) {
-                scoreGrid.add(createCell(HIGHLIGHT_MARKER_TEXT, Pos.CENTER), MARKER_COLUMN, row);
+            // AI-assisted code start (redesign)
+            if (hasEntry && row < MEDAL_STYLE_CLASSES.size()) {
+                rankLabel.getStyleClass().addAll(MEDAL_STYLE_CLASS, MEDAL_STYLE_CLASSES.get(row));
             }
+
+            if (row + 1 == highlightedRank) {
+                Label marker = createCell(HIGHLIGHT_MARKER_TEXT, Pos.CENTER);
+                scoreGrid.add(marker, MARKER_COLUMN, row);
+                for (Label cell : List.of(rankLabel, nameLabel, leaderLabel, scoreLabel, marker)) {
+                    cell.getStyleClass().add(HIGHLIGHT_STYLE_CLASS);
+                }
+            }
+            // AI-assisted code end
         }
     }
 
@@ -267,6 +284,8 @@ public class JavaFxScoreboardView {
         cell.setFont(Theme.uiFont(SCORE_FONT_SIZE)); // AI-assisted (redesign)
         cell.setMaxWidth(Double.MAX_VALUE);
         cell.setAlignment(alignment);
+        cell.getStyleClass().add(CELL_STYLE_CLASS); // AI-assisted (redesign)
+        cell.setPadding(new Insets(0, CELL_PADDING, 0, CELL_PADDING)); // AI-assisted (redesign)
         return cell;
     }
 

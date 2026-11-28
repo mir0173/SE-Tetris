@@ -93,6 +93,7 @@ public class JavaFxGameView implements GameView {
     private boolean puyoKeysApplied;
     private Parent content;
     private Label keyHelpLabel;
+    private StackPane windowLayer; // AI-assisted (redesign) 1인 게임 창의 맨 바깥 겹 (이름 입력 카드를 띄운다)
 
     public JavaFxGameView(Stage stage, GameSettings settings) {
         this(stage, settings, true);
@@ -195,6 +196,24 @@ public class JavaFxGameView implements GameView {
         int colorIndex = value == Board.GARBAGE_CELL ? -1 : value - 1;
         renderer.drawPuyo(graphics, x, y, cell, colorIndex, clearing); // AI-assisted (redesign)
     }
+
+    // AI-assisted code start (redesign)
+    /**
+     * 게임 오버 뒤 이름 입력 카드를 화면 가운데에 띄우고 입력 칸에 포커스를 준다 (1인 게임 창에서만).
+     * 카드 뒤는 반투명 종이로 덮는다.
+     *
+     * @throws IllegalStateException 대전 화면 부품(createEmbedded)에서 부른 경우
+     */
+    public void showNameEntry(NameEntryPanel panel) {
+        if (windowLayer == null) {
+            throw new IllegalStateException("이름 입력 카드는 1인 게임 창에서만 띄운다");
+        }
+        Region shade = new Region();
+        shade.getStyleClass().add("pause-shade");
+        windowLayer.getChildren().addAll(shade, panel);
+        panel.focusField();
+    }
+    // AI-assisted code end
 
     @Override
     public void show() {
@@ -300,6 +319,7 @@ public class JavaFxGameView implements GameView {
             StackPane window = new StackPane(
                     new DraftingDeskBackground(DraftingDeskBackground.Layout.EDGES, false), frame);
             keyTarget = window;
+            windowLayer = window;
         }
         keyTarget.setOnKeyPressed(event -> handleKey(event.getCode()));
         keyTarget.setOnKeyReleased(event -> {

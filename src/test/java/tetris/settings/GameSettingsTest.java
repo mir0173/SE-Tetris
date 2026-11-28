@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -116,6 +117,40 @@ class GameSettingsTest {
         // when & then
         assertThrows(NullPointerException.class, () -> new GameSettings(
                 WindowSize.MEDIUM, GameSettings.getDefaultKeyBindings(), false, Difficulty.NORMAL, null));
+    }
+
+    @Test
+    void turnOffReducedEffectsByDefault() {
+        // given / when
+        GameSettings settings = GameSettings.defaults();
+
+        // then: 처음에는 연출을 모두 보여 준다
+        assertFalse(settings.isReducedEffects());
+    }
+
+    @Test
+    void turnOffReducedEffectsWhenCreatedWithoutIt() {
+        // given: 효과 줄이기가 생기기 전부터 쓰던 생성자(인자 5개)
+
+        // when
+        GameSettings settings = new GameSettings(WindowSize.LARGE, GameSettings.getDefaultKeyBindings(), true,
+                Difficulty.HARD, BattleKeyBindings.defaults());
+
+        // then
+        assertFalse(settings.isReducedEffects());
+    }
+
+    @Test
+    void keepGivenReducedEffectsWithOtherSettings() {
+        // given / when
+        GameSettings settings = new GameSettings(WindowSize.SMALL, GameSettings.getDefaultKeyBindings(), true,
+                Difficulty.EASY, BattleKeyBindings.defaults(), true);
+
+        // then
+        assertTrue(settings.isReducedEffects());
+        assertEquals(WindowSize.SMALL, settings.getWindowSize());
+        assertTrue(settings.isColorBlindMode());
+        assertEquals(Difficulty.EASY, settings.getDifficulty());
     }
 
     private static void assertSameBattleKeys(BattleKeyBindings expected, BattleKeyBindings actual) {

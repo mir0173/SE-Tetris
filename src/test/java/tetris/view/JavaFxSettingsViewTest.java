@@ -2,6 +2,7 @@ package tetris.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -21,12 +22,11 @@ import javafx.event.Event;
 import javafx.event.EventType;
 import javafx.scene.control.Label;
 import javafx.scene.control.Button;
-import javafx.scene.control.Labeled;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.layout.VBox;
+import javafx.scene.Node;
 import tetris.model.Difficulty;
 import tetris.model.GameCommand;
 import tetris.settings.BattleKeyBindings;
@@ -37,8 +37,6 @@ class JavaFxSettingsViewTest {
 
     // AI-assisted code start
     private static final String TITLE_TEXT = "설정";
-    private static final String SELECTED_MARKER = "▶ ";
-    private static final String UNSELECTED_MARKER = "   ";
     private static final String WAITING_KEY_TEXT = "키를 누르세요...";
     private static final String DEFAULTS_RESET_MESSAGE = "기본값으로 되돌렸습니다";
     private static final String SCOREBOARD_RESET_MESSAGE = "스코어보드를 초기화했습니다";
@@ -46,17 +44,20 @@ class JavaFxSettingsViewTest {
             "기본값으로 되돌리기: 정말 되돌리려면 Y, 취소는 ESC";
     private static final String RESET_SCOREBOARD_CONFIRMATION_TEXT =
             "스코어보드 초기화: 정말 지우려면 Y, 취소는 ESC";
+    private static final String ERROR_STYLE_CLASS = "settings-message-error";
 
+    // ↑/↓로 움직이는 순서 (redesign: 왼쪽 칸 화면·게임·관리 → 오른쪽 칸 키 → 메뉴로)
     private static final int WINDOW_SIZE_ROW = 0;
     private static final int COLOR_BLIND_ROW = 1;
-    private static final int DIFFICULTY_ROW = 2;
-    private static final int MOVE_LEFT_ROW = 3;
-    private static final int MOVE_RIGHT_ROW = 4;
-    private static final int BATTLE_KEYS_ROW = 12;
-    private static final int RESET_DEFAULTS_ROW = 13;
-    private static final int RESET_SCOREBOARD_ROW = 14;
-    private static final int BACK_ROW = 15;
-    private static final int ROW_COUNT = 16;
+    private static final int REDUCED_EFFECTS_ROW = 2;
+    private static final int DIFFICULTY_ROW = 3;
+    private static final int RESET_DEFAULTS_ROW = 4;
+    private static final int RESET_SCOREBOARD_ROW = 5;
+    private static final int MOVE_LEFT_ROW = 6;
+    private static final int MOVE_RIGHT_ROW = 7;
+    private static final int BATTLE_KEYS_ROW = 15;
+    private static final int BACK_ROW = 16;
+    private static final int ROW_COUNT = 17;
 
     private final List<GameSettings> changes = new ArrayList<>();
     private int resetScoreboardCalls;
@@ -93,8 +94,8 @@ class JavaFxSettingsViewTest {
             assertEquals(TITLE_TEXT, getTitleLabel(view).getText());
             assertEquals("화면 크기: 보통", getRowText(view, WINDOW_SIZE_ROW));
             assertEquals("색맹 모드: 꺼짐", getRowText(view, COLOR_BLIND_ROW));
-            assertEquals("왼쪽 이동: LEFT", getRowText(view, MOVE_LEFT_ROW));
-            assertEquals("오른쪽 이동: RIGHT", getRowText(view, MOVE_RIGHT_ROW));
+            assertEquals("왼쪽 이동: ←", getRowText(view, MOVE_LEFT_ROW));
+            assertEquals("오른쪽 이동: →", getRowText(view, MOVE_RIGHT_ROW));
             assertEquals("메뉴로", getRowText(view, BACK_ROW));
         });
     }
@@ -155,8 +156,9 @@ class JavaFxSettingsViewTest {
     @Test
     void changeWindowSizeWithRightKey() throws Exception {
         runOnFxThread(() -> {
-            // given
+            // given: Enter로 값 바꾸기를 시작한 상태
             JavaFxSettingsView view = createView();
+            startEditing(view);
 
             // when
             pressKey(view, KeyCode.RIGHT);
@@ -173,6 +175,7 @@ class JavaFxSettingsViewTest {
         runOnFxThread(() -> {
             // given: 기본 크기는 MEDIUM
             JavaFxSettingsView view = createView();
+            startEditing(view);
 
             // when: MEDIUM -> SMALL -> LARGE
             pressKey(view, KeyCode.LEFT);
@@ -190,21 +193,22 @@ class JavaFxSettingsViewTest {
     }
 
     @Test
-    void toggleColorBlindModeWithEnter() throws Exception {
+    void toggleColorBlindModeWhileEditing() throws Exception {
         runOnFxThread(() -> {
             // given
             JavaFxSettingsView view = createView();
             moveToRow(view, COLOR_BLIND_ROW);
+            startEditing(view);
 
             // when
-            pressKey(view, KeyCode.ENTER);
+            pressKey(view, KeyCode.RIGHT);
 
             // then
             assertEquals("색맹 모드: 켜짐", getRowText(view, COLOR_BLIND_ROW));
             assertTrue(getLastChange().isColorBlindMode());
 
             // when
-            pressKey(view, KeyCode.ENTER);
+            pressKey(view, KeyCode.LEFT);
 
             // then
             assertEquals("색맹 모드: 꺼짐", getRowText(view, COLOR_BLIND_ROW));
@@ -217,6 +221,7 @@ class JavaFxSettingsViewTest {
         runOnFxThread(() -> {
             // given
             JavaFxSettingsView view = createView();
+            startEditing(view);
 
             // when
             pressKey(view, KeyCode.RIGHT);
@@ -319,7 +324,7 @@ class JavaFxSettingsViewTest {
             // then: 의도한 입력이므로 ENTER 가 배정된다
             assertEquals(1, changes.size());
             assertEquals("ENTER", getLastChange().getKeyBindings().get(GameCommand.MOVE_LEFT));
-            assertEquals("왼쪽 이동: ENTER", getRowText(view, MOVE_LEFT_ROW));
+            assertEquals("왼쪽 이동: Enter", getRowText(view, MOVE_LEFT_ROW));
         });
     }
 
@@ -357,7 +362,7 @@ class JavaFxSettingsViewTest {
             pressKey(view, KeyCode.ESCAPE);
 
             // then: 값은 그대로이고 화면도 닫히지 않는다
-            assertEquals("왼쪽 이동: LEFT", getRowText(view, MOVE_LEFT_ROW));
+            assertEquals("왼쪽 이동: ←", getRowText(view, MOVE_LEFT_ROW));
             assertTrue(changes.isEmpty());
             assertEquals(0, backCalls);
         });
@@ -393,8 +398,8 @@ class JavaFxSettingsViewTest {
             pressKey(view, KeyCode.RIGHT);
 
             // then
-            assertTrue(getRowLabel(view, MOVE_LEFT_ROW).getStyle().contains("red"));
-            assertTrue(getMessageLabel(view).getStyle().contains("red"));
+            assertTrue(getRow(view, MOVE_LEFT_ROW).isConflict());
+            assertTrue(getMessageLabel(view).getStyleClass().contains(ERROR_STYLE_CLASS));
         });
     }
 
@@ -413,7 +418,8 @@ class JavaFxSettingsViewTest {
             // then: 배정되고 빨간 표시와 메시지가 사라진다
             assertEquals("왼쪽 이동: A", getRowText(view, MOVE_LEFT_ROW));
             assertEquals("", getMessageLabel(view).getText());
-            assertFalse(getRowLabel(view, MOVE_LEFT_ROW).getStyle().contains("red"));
+            assertFalse(getRow(view, MOVE_LEFT_ROW).isConflict());
+            assertFalse(getMessageLabel(view).getStyleClass().contains(ERROR_STYLE_CLASS));
         });
     }
 
@@ -431,7 +437,7 @@ class JavaFxSettingsViewTest {
 
             // then
             assertEquals("", getMessageLabel(view).getText());
-            assertEquals("왼쪽 이동: LEFT", getRowText(view, MOVE_LEFT_ROW));
+            assertEquals("왼쪽 이동: ←", getRowText(view, MOVE_LEFT_ROW));
         });
     }
 
@@ -449,7 +455,7 @@ class JavaFxSettingsViewTest {
             // then: 충돌도 변경도 아니다
             assertTrue(changes.isEmpty());
             assertEquals("", getMessageLabel(view).getText());
-            assertEquals("왼쪽 이동: LEFT", getRowText(view, MOVE_LEFT_ROW));
+            assertEquals("왼쪽 이동: ←", getRowText(view, MOVE_LEFT_ROW));
         });
     }
 
@@ -465,7 +471,7 @@ class JavaFxSettingsViewTest {
             pressKey(view, KeyCode.ENTER);
 
             // then: 아직 되돌리지 않고 확인 문구만 보여준다
-            assertEquals(RESET_DEFAULTS_CONFIRMATION_TEXT, getRowText(view, RESET_DEFAULTS_ROW));
+            assertEquals(RESET_DEFAULTS_CONFIRMATION_TEXT, getMessageLabel(view).getText());
             assertTrue(changes.isEmpty());
         });
     }
@@ -474,7 +480,8 @@ class JavaFxSettingsViewTest {
     void resetDefaultsWhenConfirmed() throws Exception {
         runOnFxThread(() -> {
             // given: 기본값이 아닌 설정으로 시작한 상태
-            GameSettings changed = new GameSettings(WindowSize.LARGE, GameSettings.getDefaultKeyBindings(), true, Difficulty.NORMAL);
+            GameSettings changed = new GameSettings(WindowSize.LARGE, GameSettings.getDefaultKeyBindings(), true,
+                    Difficulty.NORMAL, BattleKeyBindings.defaults(), true);
             JavaFxSettingsView view = createView(changed);
             moveToRow(view, RESET_DEFAULTS_ROW);
             pressKey(view, KeyCode.ENTER);
@@ -487,6 +494,7 @@ class JavaFxSettingsViewTest {
             assertEquals(WindowSize.MEDIUM, getLastChange().getWindowSize());
             assertFalse(getLastChange().isColorBlindMode());
             assertEquals(GameSettings.getDefaultKeyBindings(), getLastChange().getKeyBindings());
+            assertFalse(getLastChange().isReducedEffects());
             assertEquals("화면 크기: 보통", getRowText(view, WINDOW_SIZE_ROW));
             assertEquals("기본값으로 되돌리기", getRowText(view, RESET_DEFAULTS_ROW));
             assertEquals(DEFAULTS_RESET_MESSAGE, getMessageLabel(view).getText());
@@ -539,7 +547,7 @@ class JavaFxSettingsViewTest {
             pressKey(view, KeyCode.ENTER);
 
             // then
-            assertEquals(RESET_SCOREBOARD_CONFIRMATION_TEXT, getRowText(view, RESET_SCOREBOARD_ROW));
+            assertEquals(RESET_SCOREBOARD_CONFIRMATION_TEXT, getMessageLabel(view).getText());
             assertEquals(0, resetScoreboardCalls);
         });
     }
@@ -696,7 +704,7 @@ class JavaFxSettingsViewTest {
         runOnFxThread(() -> {
             JavaFxSettingsView view = createView();
 
-            Button backButton = (Button) getRowLabel(view, BACK_ROW);
+            Button backButton = getBackButton(view);
             backButton.fire();
 
             assertEquals(1, backCalls);
@@ -708,6 +716,7 @@ class JavaFxSettingsViewTest {
         runOnFxThread(() -> {
             JavaFxSettingsView view = createView();
             moveToRow(view, DIFFICULTY_ROW);
+            startEditing(view);
 
             pressKey(view, KeyCode.LEFT);
             assertEquals(Difficulty.EASY, getLastChange().getDifficulty());
@@ -726,7 +735,7 @@ class JavaFxSettingsViewTest {
             JavaFxSettingsView view = createView();
 
             Event.fireEvent(
-                    getRowLabel(view, DIFFICULTY_ROW),
+                    getRow(view, DIFFICULTY_ROW),
                     new MouseEvent(
                             MouseEvent.MOUSE_CLICKED,
                             0, 0, 0, 0,
@@ -737,6 +746,7 @@ class JavaFxSettingsViewTest {
 
             assertEquals(Difficulty.HARD, getLastChange().getDifficulty());
             assertEquals("난이도: Hard", getRowText(view, DIFFICULTY_ROW));
+            assertFalse(getRow(view, DIFFICULTY_ROW).isEditing()); // 클릭은 Enter 없이 바로 바뀌고 끝난다
         });
     }
 
@@ -749,15 +759,15 @@ class JavaFxSettingsViewTest {
                     false,
                     Difficulty.HARD));
 
-            pressKey(view, KeyCode.RIGHT);
+            editCurrentRow(view, KeyCode.RIGHT);
             assertEquals(Difficulty.HARD, getLastChange().getDifficulty());
 
             pressKey(view, KeyCode.DOWN);
-            pressKey(view, KeyCode.RIGHT);
+            editCurrentRow(view, KeyCode.RIGHT);
             assertEquals(Difficulty.HARD, getLastChange().getDifficulty());
 
-            pressKey(view, KeyCode.DOWN);
-            pressKey(view, KeyCode.DOWN);
+            pressKey(view, KeyCode.UP);
+            pressKey(view, KeyCode.RIGHT);
             pressKey(view, KeyCode.ENTER);
             pressKey(view, KeyCode.A);
 
@@ -785,6 +795,188 @@ class JavaFxSettingsViewTest {
         });
     }
 
+    // ---------- 방향키 이동과 Enter로 값 바꾸기 (redesign) ----------
+
+    @Test
+    void moveBetweenColumnsWithLeftAndRightWithoutChangingValue() throws Exception {
+        runOnFxThread(() -> {
+            // given: 처음 줄(화면 크기)
+            JavaFxSettingsView view = createView();
+
+            // when / then: →는 오른쪽 칸(키)으로, ↓는 그 칸 안에서, ←는 왼쪽 칸의 같은 높이로
+            pressKey(view, KeyCode.RIGHT);
+            assertTrue(isSelected(view, MOVE_LEFT_ROW));
+            pressKey(view, KeyCode.DOWN);
+            assertTrue(isSelected(view, MOVE_RIGHT_ROW));
+            pressKey(view, KeyCode.LEFT);
+            assertTrue(isSelected(view, COLOR_BLIND_ROW));
+
+            // then: Enter 없이 누른 ←/→는 값을 바꾸지 않는다
+            assertTrue(changes.isEmpty());
+            assertEquals("화면 크기: 보통", getRowText(view, WINDOW_SIZE_ROW));
+        });
+    }
+
+    @Test
+    void startEditingWithEnterWithoutChangingValueYet() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxSettingsView view = createView();
+
+            // when
+            pressKey(view, KeyCode.ENTER);
+
+            // then: 값 양옆에 ◀ ▶가 보이고, 값은 아직 그대로다
+            assertTrue(getRow(view, WINDOW_SIZE_ROW).isEditing());
+            assertTrue(changes.isEmpty());
+        });
+    }
+
+    @Test
+    void confirmValueWithEnterAndMoveAgain() throws Exception {
+        runOnFxThread(() -> {
+            // given: 화면 크기를 크게로 바꾸는 중
+            JavaFxSettingsView view = createView();
+            startEditing(view);
+            pressKey(view, KeyCode.RIGHT);
+
+            // when
+            pressKey(view, KeyCode.ENTER);
+
+            // then: 값은 남고, 방향키는 다시 이동에 쓰인다
+            assertFalse(getRow(view, WINDOW_SIZE_ROW).isEditing());
+            assertEquals(WindowSize.LARGE, getLastChange().getWindowSize());
+            pressKey(view, KeyCode.DOWN);
+            assertTrue(isSelected(view, COLOR_BLIND_ROW));
+            assertEquals(1, changes.size());
+        });
+    }
+
+    @Test
+    void ignoreUpAndDownWhileEditing() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxSettingsView view = createView();
+            startEditing(view);
+
+            // when
+            pressKey(view, KeyCode.DOWN);
+
+            // then: 줄은 그대로이고 값 바꾸기도 계속된다
+            assertTrue(isSelected(view, WINDOW_SIZE_ROW));
+            assertTrue(getRow(view, WINDOW_SIZE_ROW).isEditing());
+        });
+    }
+
+    @Test
+    void restoreOriginalValueWithEscapeWhileEditing() throws Exception {
+        runOnFxThread(() -> {
+            // given: 보통 → 크게로 바꾸는 중
+            JavaFxSettingsView view = createView();
+            startEditing(view);
+            pressKey(view, KeyCode.RIGHT);
+
+            // when
+            pressKey(view, KeyCode.ESCAPE);
+
+            // then: 바꾸기 전 값으로 되돌리고 알린다. 화면은 닫히지 않는다
+            assertEquals(WindowSize.MEDIUM, getLastChange().getWindowSize());
+            assertEquals("화면 크기: 보통", getRowText(view, WINDOW_SIZE_ROW));
+            assertFalse(getRow(view, WINDOW_SIZE_ROW).isEditing());
+            assertEquals(0, backCalls);
+        });
+    }
+
+    @Test
+    void ignoreHeldEnterRightAfterStartingEdit() throws Exception {
+        runOnFxThread(() -> {
+            // given: Enter로 값 바꾸기를 시작하고 Enter를 아직 떼지 않음
+            JavaFxSettingsView view = createView();
+            pressKey(view, KeyCode.ENTER);
+
+            // when: 키 반복으로 Enter가 다시 들어온다
+            pressKey(view, KeyCode.ENTER);
+
+            // then: 바로 끝나지 않는다
+            assertTrue(getRow(view, WINDOW_SIZE_ROW).isEditing());
+        });
+    }
+
+    @Test
+    void showKeysUsableInEachState() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxSettingsView view = createView();
+            assertTrue(keyHintTexts(view).contains("이동"));
+
+            // when
+            startEditing(view);
+
+            // then: 값 바꾸는 중에는 확정·취소 안내
+            assertTrue(keyHintTexts(view).contains("확정"), keyHintTexts(view).toString());
+            assertTrue(keyHintTexts(view).contains("취소"), keyHintTexts(view).toString());
+        });
+    }
+
+    // ---------- 효과 줄이기 (redesign) ----------
+
+    @Test
+    void toggleReducedEffectsWithEnterAndArrows() throws Exception {
+        runOnFxThread(() -> {
+            // given: 효과 줄이기는 처음에 꺼져 있다
+            JavaFxSettingsView view = createView();
+            assertEquals("효과 줄이기: 꺼짐", getRowText(view, REDUCED_EFFECTS_ROW));
+            moveToRow(view, REDUCED_EFFECTS_ROW);
+
+            // when
+            startEditing(view);
+            pressKey(view, KeyCode.RIGHT);
+
+            // then
+            assertEquals("효과 줄이기: 켜짐", getRowText(view, REDUCED_EFFECTS_ROW));
+            assertTrue(getLastChange().isReducedEffects());
+
+            // when
+            pressKey(view, KeyCode.LEFT);
+
+            // then
+            assertEquals("효과 줄이기: 꺼짐", getRowText(view, REDUCED_EFFECTS_ROW));
+            assertFalse(getLastChange().isReducedEffects());
+        });
+    }
+
+    @Test
+    void keepReducedEffectsWhenChangingOtherSettings() throws Exception {
+        runOnFxThread(() -> {
+            // given: 효과 줄이기를 켠 저장된 설정
+            JavaFxSettingsView view = createView(new GameSettings(WindowSize.MEDIUM,
+                    GameSettings.getDefaultKeyBindings(), false, Difficulty.NORMAL, BattleKeyBindings.defaults(), true));
+
+            // when: 화면 크기와 1인 키를 바꾼다
+            editCurrentRow(view, KeyCode.RIGHT);
+            assertTrue(getLastChange().isReducedEffects());
+            moveToRow(view, MOVE_LEFT_ROW);
+            pressKey(view, KeyCode.ENTER);
+            pressKey(view, KeyCode.A);
+
+            // then
+            assertEquals("A", getLastChange().getKeyBindings().get(GameCommand.MOVE_LEFT));
+            assertTrue(getLastChange().isReducedEffects());
+        });
+    }
+
+    @Test
+    void showAssignedKeysAsKeycaps() throws Exception {
+        runOnFxThread(() -> {
+            // given / when
+            JavaFxSettingsView view = createView();
+
+            // then: 키 줄의 값은 키캡 모양이고, 다른 줄의 값은 글자다
+            assertEquals(SettingsRow.KEYCAP_STYLE_CLASS, valueStyleOf(getRow(view, MOVE_LEFT_ROW)));
+            assertEquals(SettingsRow.VALUE_STYLE_CLASS, valueStyleOf(getRow(view, WINDOW_SIZE_ROW)));
+        });
+    }
+
     // ---------- 대전 키 설정 줄 (T17) ----------
 
     @Test
@@ -794,7 +986,7 @@ class JavaFxSettingsViewTest {
             JavaFxSettingsView view = createView();
 
             // when
-            String text = getRowText(view, BATTLE_KEYS_ROW);
+            String text = getRow(view, BATTLE_KEYS_ROW).getName();
 
             // then
             assertEquals("대전 키 설정", text);
@@ -819,17 +1011,17 @@ class JavaFxSettingsViewTest {
     }
 
     @Test
-    void ignoreLeftAndRightOnBattleKeysRow() throws Exception {
+    void moveSidewaysFromBattleKeysRowWithoutOpeningIt() throws Exception {
         runOnFxThread(() -> {
             // given
             JavaFxSettingsView view = createView();
             moveToRow(view, BATTLE_KEYS_ROW);
 
-            // when
+            // when: 왼쪽 칸은 더 짧으므로 맨 아래 줄로 간다
             pressKey(view, KeyCode.LEFT);
-            pressKey(view, KeyCode.RIGHT);
 
             // then
+            assertTrue(isSelected(view, RESET_SCOREBOARD_ROW));
             assertEquals(0, battleKeyCalls);
             assertTrue(changes.isEmpty());
         });
@@ -841,16 +1033,16 @@ class JavaFxSettingsViewTest {
             // given: 1P 왼쪽 이동을 Q로 바꾼 대전 키
             JavaFxSettingsView view = createView(settingsWithCustomBattleKey());
 
-            // when: 화면 크기, 색맹 모드, 난이도, 1인 키를 차례로 바꾼다
-            pressKey(view, KeyCode.RIGHT);
-            assertCustomBattleKeyKept(getLastChange());
-            pressKey(view, KeyCode.DOWN);
-            pressKey(view, KeyCode.RIGHT);
-            assertCustomBattleKeyKept(getLastChange());
-            pressKey(view, KeyCode.DOWN);
-            pressKey(view, KeyCode.RIGHT);
-            assertCustomBattleKeyKept(getLastChange());
-            pressKey(view, KeyCode.DOWN);
+            // when: 화면 크기, 색맹 모드, 효과 줄이기, 난이도, 1인 키를 차례로 바꾼다
+            for (int row = WINDOW_SIZE_ROW; row <= DIFFICULTY_ROW; row++) {
+                editCurrentRow(view, KeyCode.RIGHT);
+                assertCustomBattleKeyKept(getLastChange());
+                pressKey(view, KeyCode.DOWN);
+            }
+            pressKey(view, KeyCode.RIGHT); // 관리 묶음(5번째 줄) → 오른쪽 칸 5번째 줄
+            for (int row = MOVE_LEFT_ROW + RESET_DEFAULTS_ROW; row > MOVE_LEFT_ROW; row--) {
+                pressKey(view, KeyCode.UP);
+            }
             pressKey(view, KeyCode.ENTER);
             pressKey(view, KeyCode.A);
 
@@ -904,47 +1096,87 @@ class JavaFxSettingsViewTest {
         return changes.get(changes.size() - 1);
     }
 
+    /**
+     * 처음 위치(화면 크기)에서 목표 줄까지 방향키로 간다.
+     * 왼쪽 칸은 ↓만, 오른쪽 칸(키)은 → 뒤 ↓, 메뉴로는 맨 위에서 ↑ 한 번.
+     */
     private void moveToRow(JavaFxSettingsView view, int row) {
-        for (int i = 0; i < row; i++) {
+        if (row == BACK_ROW) {
+            pressKey(view, KeyCode.UP);
+            return;
+        }
+        int downs = row;
+        if (row >= MOVE_LEFT_ROW) {
+            pressKey(view, KeyCode.RIGHT);
+            downs = row - MOVE_LEFT_ROW;
+        }
+        for (int i = 0; i < downs; i++) {
             pressKey(view, KeyCode.DOWN);
         }
+        assertTrue(isSelected(view, row), "줄 " + row + "로 가지 못함");
+    }
+
+    // Enter를 눌렀다 떼서 값 바꾸기를 시작한다
+    private void startEditing(JavaFxSettingsView view) {
+        pressKey(view, KeyCode.ENTER);
+        releaseKey(view, KeyCode.ENTER);
+    }
+
+    // 지금 줄의 값을 바꾸고 Enter로 확정한다
+    private void editCurrentRow(JavaFxSettingsView view, KeyCode arrow) {
+        startEditing(view);
+        pressKey(view, arrow);
+        pressKey(view, KeyCode.ENTER);
+        releaseKey(view, KeyCode.ENTER);
+    }
+
+    private List<String> keyHintTexts(JavaFxSettingsView view) {
+        return view.getScene().getRoot().lookupAll("." + KeyHintBar.TEXT_STYLE_CLASS).stream()
+                .map(node -> ((Label) node).getText()).toList();
+    }
+
+    private static String valueStyleOf(SettingsRow row) {
+        Node value = row.lookup("." + SettingsRow.KEYCAP_STYLE_CLASS);
+        return value != null ? SettingsRow.KEYCAP_STYLE_CLASS : SettingsRow.VALUE_STYLE_CLASS;
     }
 
     private Label getTitleLabel(JavaFxSettingsView view) {
-        return (Label) getRoot(view).getChildren().get(0);
+        return (Label) view.getScene().lookup("#settings-title");
     }
 
-    private Labeled getRowLabel(JavaFxSettingsView view, int row) {
-        return (Labeled) getRoot(view).getChildren().get(row + 1);
+    // 메뉴로(버튼)를 뺀 설정 줄. 노드 ID는 화면이 알려 주는 순서를 따른다
+    private SettingsRow getRow(JavaFxSettingsView view, int row) {
+        return (SettingsRow) lookupRow(view, row);
+    }
+
+    private Button getBackButton(JavaFxSettingsView view) {
+        return (Button) lookupRow(view, BACK_ROW);
+    }
+
+    private Node lookupRow(JavaFxSettingsView view, int row) {
+        List<String> ids = JavaFxSettingsView.getRowIds();
+        assertEquals(ROW_COUNT, ids.size());
+        Node node = view.getScene().lookup("#" + ids.get(row));
+        assertNotNull(node, ids.get(row));
+        return node;
     }
 
     private Label getMessageLabel(JavaFxSettingsView view) {
-        List<?> children = getRoot(view).getChildren();
-        assertEquals(ROW_COUNT + 2, children.size());
-        return (Label) children.get(children.size() - 1);
+        return (Label) view.getScene().lookup("#settings-message");
     }
 
+    // "이름: 값" (값이 비어 있으면 이름만, 메뉴로 줄은 버튼 글자)
     private String getRowText(JavaFxSettingsView view, int row) {
-        String text = getRowLabel(view, row).getText();
-
-        if (text.startsWith(SELECTED_MARKER)) {
-            return text.substring(SELECTED_MARKER.length());
+        if (row == BACK_ROW) {
+            return getBackButton(view).getText();
         }
-
-        if (text.startsWith(UNSELECTED_MARKER)) {
-            return text.substring(UNSELECTED_MARKER.length());
-        }
-
-        return text;
+        SettingsRow settingsRow = getRow(view, row);
+        String value = settingsRow.getValueText();
+        return value.isEmpty() ? settingsRow.getName() : settingsRow.getName() + ": " + value;
     }
 
     private boolean isSelected(JavaFxSettingsView view, int row) {
-        return getRowLabel(view, row).getText().startsWith(SELECTED_MARKER);
-    }
-
-    // 설정 줄이 들어 있는 본문 VBox (화면 아래 키 안내 줄은 이 바깥에 있다)
-    private VBox getRoot(JavaFxSettingsView view) {
-        return (VBox) view.getScene().lookup("#settings-content");
+        return lookupRow(view, row).getStyleClass().contains(SettingsRow.SELECTED_STYLE_CLASS);
     }
 
     private void pressKey(JavaFxSettingsView view, KeyCode key) {
