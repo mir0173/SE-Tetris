@@ -10,6 +10,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import tetris.battle.MatchResult;
 import tetris.model.GameSnapshot;
@@ -60,9 +61,13 @@ public final class JavaFxP2pGameView {
         ScrollPane scroll = new ScrollPane(boards);
         scroll.setPannable(false);
         scroll.setFocusTraversable(false);
-        HBox header = new HBox(SPACING, remoteStatus, timeLeft, health);
+        // AI-assisted code start (redesign) 기권 버튼을 상태 줄 오른쪽 끝에 두어 보드가 쓸 높이를 확보한다
+        Region headerSpacer = new Region();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
+        HBox header = new HBox(SPACING, remoteStatus, timeLeft, health, headerSpacer, back);
         header.setAlignment(Pos.CENTER_LEFT);
-        VBox root = new VBox(SPACING, header, resultLabel, status, scroll, back);
+        VBox root = new VBox(SPACING, header, resultLabel, status, scroll);
+        // AI-assisted code end
         VBox.setVgrow(scroll, Priority.ALWAYS);
         root.setPadding(new Insets(PADDING));
         scene = new Scene(root, 980 * settings.getWindowSize().getScale(),
