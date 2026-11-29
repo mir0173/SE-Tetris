@@ -350,7 +350,7 @@ public class TetrisApplication extends Application {
     /** 로컬 대전 모드 선택 화면을 보인다 */
     private void showBattleSetup(Stage stage) {
         JavaFxBattleSetupView setupView = new JavaFxBattleSetupView(currentSettings,
-                battleSettings -> startLocalBattle(stage, battleSettings),
+                battleSettings -> startLocalBattleFromSetup(stage, battleSettings), // AI-assisted (item tutorial)
                 () -> showBattleKeySettings(stage, () -> showBattleSetup(stage)),
                 () -> showStartMenu(stage));
         stage.setTitle("로컬 대전");
@@ -365,6 +365,18 @@ public class TetrisApplication extends Application {
      * 게임·컨트롤러를 두 벌 만들고, MatchManager가 공격 전달·일시정지 맞추기·승패 판정을 맡는다.
      * 대전 결과는 스코어보드에 기록하지 않는다.
      */
+    // AI-assisted code start (item tutorial)
+    // 아이템 대전이면 시작 전에 아이템 안내를 보여 준다 (대전은 매번, 다시 보지 않기 없음). 뒤로 가면 모드 선택으로
+    private void startLocalBattleFromSetup(Stage stage, BattleSettings battleSettings) {
+        if (battleSettings.mode() == BattleMode.ITEM) {
+            showItemTutorial(stage, false, () -> startLocalBattle(stage, battleSettings),
+                    () -> showBattleSetup(stage));
+            return;
+        }
+        startLocalBattle(stage, battleSettings);
+    }
+    // AI-assisted code end
+
     private void startLocalBattle(Stage stage, BattleSettings battleSettings) {
         closeLocalBattle();
         JavaFxBattleView view = new JavaFxBattleView(currentSettings,

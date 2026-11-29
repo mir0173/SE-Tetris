@@ -331,6 +331,51 @@ class TetrisApplicationIntegrationTest {
             return null;
         });
     }
+    @Test
+    void showItemTutorialBeforeLocalItemBattleWithoutHideOption() throws Exception {
+        onFx(() -> {
+            // given: 로컬 대전에서 아이템 모드를 고른다
+            clickButton("로컬 대전");
+            @SuppressWarnings("unchecked")
+            var modeBox = (ComboBox<tetris.battle.BattleMode>) stage.getScene().lookup("#battle-mode");
+            modeBox.setValue(tetris.battle.BattleMode.ITEM);
+
+            // when
+            clickButton("게임 시작");
+
+            // then: 안내가 먼저 보이고, 대전에는 다시 보지 않기가 없다
+            assertNotNull(stage.getScene().lookup("#" + ItemTutorialPanel.ID));
+            assertNull(stage.getScene().lookup("#" + ItemTutorialPanel.HIDE_ID));
+
+            // when: 시작
+            pressKeyOnFocused(KeyCode.ENTER);
+
+            // then: 대전 화면
+            assertNotNull(stage.getScene().lookup("#battle-first-panel"));
+            pressKey(KeyCode.ESCAPE);
+            return null;
+        });
+    }
+
+    @Test
+    void goBackToBattleSetupFromItemTutorial() throws Exception {
+        onFx(() -> {
+            // given
+            clickButton("로컬 대전");
+            @SuppressWarnings("unchecked")
+            var modeBox = (ComboBox<tetris.battle.BattleMode>) stage.getScene().lookup("#battle-mode");
+            modeBox.setValue(tetris.battle.BattleMode.ITEM);
+            clickButton("게임 시작");
+
+            // when
+            pressKeyOnFocused(KeyCode.ESCAPE);
+
+            // then: 모드 선택 화면으로 돌아간다
+            assertNotNull(stage.getScene().lookup("#battle-mode"));
+            return null;
+        });
+    }
+
     // 키보드 포커스가 있는 노드에 키를 보낸다 (안내 카드는 시작 버튼에 포커스를 두고 키를 받는다)
     private void pressKeyOnFocused(KeyCode keyCode) {
         Node target = stage.getScene().getFocusOwner();
