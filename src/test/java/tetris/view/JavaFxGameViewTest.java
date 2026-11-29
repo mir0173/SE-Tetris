@@ -268,6 +268,38 @@ class JavaFxGameViewTest {
                 GameStatus.PLAYING, 1_000L, null, null, List.of(), Map.of(), rows);
     }
 
+    @Test
+    void showLevelAndClearedLinesWhenKnown() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+
+            // when: 레벨 3, 지금까지 18줄
+            view.render(effectSnapshot(0L, GameStatus.PLAYING).withProgress(3, 18));
+
+            // then
+            Label level = (Label) view.getContent().lookup("#level-label");
+            Label lines = (Label) view.getContent().lookup("#lines-label");
+            assertTrue(level.isVisible());
+            assertEquals("LV 3", level.getText());
+            assertEquals("18 LINES", lines.getText());
+        });
+    }
+
+    @Test
+    void hideLevelWhenUnknown() throws Exception {
+        runOnFxThread(() -> {
+            // given / when: 레벨 정보가 없는 스냅샷 (뿌요, P2P 상대 화면)
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(effectSnapshot(0L, GameStatus.PLAYING));
+
+            // then: 낙하 간격만 보인다
+            assertFalse(view.getContent().lookup("#level-label").isVisible());
+            assertFalse(view.getContent().lookup("#lines-label").isVisible());
+            assertTrue(view.getContent().lookup("#interval-label").isVisible());
+        });
+    }
+
     private static GameSnapshot clearingSnapshot(int lines) {
         List<Integer> clearing = new ArrayList<>();
         for (int i = 0; i < lines; i++) {

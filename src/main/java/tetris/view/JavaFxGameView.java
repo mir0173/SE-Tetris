@@ -22,6 +22,7 @@ import javafx.scene.effect.GaussianBlur;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -98,6 +99,11 @@ public class JavaFxGameView implements GameView {
     private final Label chainLabel = new Label();
     private final Label scoreLabel = new Label("000000");
     private final Label intervalLabel = new Label("1000ms");
+    // AI-assisted code start (redesign) LEVEL 칸: "LV 3" + 낙하 간격, 아래에 "18 LINES". 정보가 없으면 SPEED 칸(간격만)
+    private final Label levelLabel = new Label();
+    private final Label linesLabel = new Label();
+    private Label speedTitle;
+    // AI-assisted code end
     private final Label pauseLabel = new Label();
     private final Label garbageCountLabel = new Label("넘어온 줄: 0"); // AI-assisted (T17)
     private final Region pauseShade = new Region(); // AI-assisted (redesign) 일시정지 때 보드를 덮는 반투명 종이
@@ -182,6 +188,7 @@ public class JavaFxGameView implements GameView {
         // AI-assisted code start (redesign)
         scoreLabel.setText(String.format("%06d", snapshot.getScore()));
         intervalLabel.setText(snapshot.getDropInterval() + "ms");
+        renderProgress(snapshot); // AI-assisted (redesign)
         boolean paused = snapshot.getStatus() == GameStatus.PAUSED;
         pauseLabel.setVisible(paused);
         boardCanvas.setEffect(paused ? new GaussianBlur(PAUSE_BLUR_RADIUS * scale)
@@ -232,6 +239,18 @@ public class JavaFxGameView implements GameView {
             case 3 -> "TRIPLE";
             default -> "TETRIS";
         };
+    }
+
+    // 레벨·지운 줄 수를 알면 LEVEL 칸으로, 모르면(뿌요, P2P 상대 화면) 낙하 간격만 보이는 SPEED 칸으로
+    private void renderProgress(GameSnapshot snapshot) {
+        boolean known = snapshot.getLevel() != GameSnapshot.UNKNOWN;
+        speedTitle.setText(known ? "LEVEL" : "SPEED");
+        levelLabel.setVisible(known);
+        linesLabel.setVisible(known);
+        if (known) {
+            levelLabel.setText("LV " + snapshot.getLevel());
+            linesLabel.setText(snapshot.getClearedLines() + " LINES");
+        }
     }
 
     /** 공격 받은 표시(ATTACK 칸 빨간 테두리)가 지금 켜져 있는지 (테스트용) */
@@ -366,7 +385,22 @@ public class JavaFxGameView implements GameView {
         chainPanel = createPanel("CHAIN", chainLabel);
         chainPanel.setId("puyo-chain"); // 뿌요에서만 보이는 연쇄 칸
         VBox scorePanel = createPanel("SCORE", scoreLabel);
-        VBox speedPanel = createPanel("SPEED", intervalLabel);
+        // AI-assisted code start (redesign) 레벨과 낙하 간격을 한 줄에, 지운 줄 수는 그 아래 작은 글자로
+        levelLabel.setId("level-label");
+        linesLabel.setId("lines-label");
+        styleText(levelLabel, VALUE_STYLE_CLASS, Theme.monoFont(FontWeight.BOLD, VALUE_FONT_SIZE * scale));
+        styleText(linesLabel, NOTE_STYLE_CLASS, Theme.monoFont(FontWeight.BOLD, NOTE_FONT_SIZE * scale));
+        for (Label progress : new Label[] {levelLabel, linesLabel}) {
+            progress.managedProperty().bind(progress.visibleProperty());
+            progress.setVisible(false);
+        }
+        Region speedSpacer = new Region();
+        HBox.setHgrow(speedSpacer, Priority.ALWAYS);
+        HBox speedRow = new HBox(levelLabel, speedSpacer, intervalLabel);
+        speedRow.setAlignment(Pos.BASELINE_LEFT);
+        VBox speedPanel = createPanel("SPEED", speedRow, linesLabel);
+        speedTitle = (Label) speedPanel.getChildren().get(0);
+        // AI-assisted code end
         garbagePanel = createPanel("ATTACK", garbageCanvas, garbageCountLabel);
         attackFlash = new PauseTransition(Duration.millis(ATTACK_FLASH_MILLIS)); // AI-assisted (redesign)
         attackFlash.setOnFinished(event -> garbagePanel.getStyleClass().remove(ATTACK_FLASH_STYLE_CLASS));
