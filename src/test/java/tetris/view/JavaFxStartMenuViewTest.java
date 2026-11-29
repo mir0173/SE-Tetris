@@ -1,7 +1,9 @@
 package tetris.view;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -152,6 +154,36 @@ class JavaFxStartMenuViewTest {
 
             assertArrayEquals(expectedCalls, actionCalls);
         });
+    }
+
+    // ---------- redesign: 배경 블록 ----------
+
+    @Test
+    void keepBackgroundBlocksStillWhenEffectsAreReduced() throws Exception {
+        runOnFxThread(() -> {
+            // given / when: 설정의 효과 줄이기를 켠 메뉴
+            JavaFxStartMenuView reduced = new JavaFxStartMenuView(() -> { }, () -> { }, () -> { }, () -> { },
+                    () -> { }, () -> { }, () -> { }, () -> { }, true);
+
+            // then
+            assertFalse(backgroundOf(reduced).isAnimating());
+        });
+    }
+
+    @Test
+    void animateBackgroundBlocksByDefault() throws Exception {
+        runOnFxThread(() -> {
+            // given / when: setUp의 메뉴 (효과 줄이기 꺼짐)
+            FallingBlocksBackground background = backgroundOf(menu);
+
+            // then
+            assertTrue(background.isAnimating());
+            background.stopAnimation();
+        });
+    }
+
+    private static FallingBlocksBackground backgroundOf(JavaFxStartMenuView view) {
+        return (FallingBlocksBackground) view.getScene().lookup("#" + FallingBlocksBackground.ID);
     }
 
     private Button findButton(String text) {

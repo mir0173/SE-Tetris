@@ -4,14 +4,12 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.control.Alert;
 import javafx.stage.Stage;
-import javafx.scene.control.TextInputDialog;
 import javafx.scene.image.Image;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Random;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -43,6 +41,7 @@ import tetris.view.GameView;
 import tetris.view.JavaFxGameTimer;
 import tetris.view.JavaFxDelayScheduler;
 import tetris.view.JavaFxGameView;
+import tetris.view.NameEntryPanel;
 import tetris.view.JavaFxStartMenuView;
 import tetris.view.JavaFxScoreboardView;
 import tetris.view.JavaFxSettingsView;
@@ -121,13 +120,13 @@ public class TetrisApplication extends Application {
                 showError(stage, "중복된 키 설정이 있습니다. 기본 키 설정을 사용합니다.");
                 loadedSettings = new GameSettings(loadedSettings.getWindowSize(), GameSettings.getDefaultKeyBindings(),
                         loadedSettings.isColorBlindMode(), loadedSettings.getDifficulty(),
-                        loadedSettings.getBattleKeyBindings());
+                        loadedSettings.getBattleKeyBindings(), loadedSettings.isReducedEffects());
             }
             if (loadedSettings.getBattleKeyBindings().hasDuplicate()) {
                 showError(stage, "중복된 대전 키 설정이 있습니다. 기본 대전 키 설정을 사용합니다.");
                 loadedSettings = new GameSettings(loadedSettings.getWindowSize(), loadedSettings.getKeyBindings(),
                         loadedSettings.isColorBlindMode(), loadedSettings.getDifficulty(),
-                        BattleKeyBindings.defaults());
+                        BattleKeyBindings.defaults(), loadedSettings.isReducedEffects());
             }
             return loadedSettings;
             // AI-assisted code end
@@ -256,7 +255,8 @@ public class TetrisApplication extends Application {
                 () -> showP2pLobby(stage),
                 () -> showSettings(stage),
                 () -> showScoreboard(stage),
-                stage::close);
+                stage::close,
+                currentSettings.isReducedEffects()); // AI-assisted (redesign) 효과 줄이기면 배경 블록을 멈춘다
         stage.setScene(menu.getScene());
         stage.sizeToScene();
         stage.show();
@@ -273,26 +273,22 @@ public class TetrisApplication extends Application {
 
         Difficulty difficulty = currentSettings.getDifficulty();
         Game game = createGame(mode, difficulty);
-        GameView view = new JavaFxGameView(stage, currentSettings);
+        JavaFxGameView view = new JavaFxGameView(stage, currentSettings); // AI-assisted (redesign) 이름 입력 카드를 띄울 화면
         GameTimer timer = new JavaFxGameTimer(Game.getInitialDropInterval());
         GameController controller = new GameController(game, view, timer, new JavaFxDelayScheduler(),
                 () -> showStartMenu(stage),
-                score -> Platform.runLater(() -> handleGameOver(stage, score, mode, difficulty)));
+                score -> Platform.runLater(() -> handleGameOver(stage, view, score, mode, difficulty)));
         controller.start();
     }
 
     private void startPuyoGame(Stage stage) {
         PuyoGame game = new PuyoGame(new Random().nextLong());
-        GameController controller = new GameController(game, new JavaFxGameView(stage, currentSettings),
+        JavaFxGameView view = new JavaFxGameView(stage, currentSettings);
+        // AI-assisted (redesign) 뿌요도 테트리스처럼 순위권이면 이름을 받고 스코어보드(뿌요 순위표)로 간다
+        GameController controller = new GameController(game, view,
                 new JavaFxGameTimer(Game.getInitialDropInterval()), new JavaFxDelayScheduler(),
-                () -> showStartMenu(stage), score -> Platform.runLater(() -> {
-                    Alert result = new Alert(Alert.AlertType.INFORMATION);
-                    result.initOwner(stage);
-                    result.setTitle("뿌요 게임 종료");
-                    result.setHeaderText("최종 점수: " + score);
-                    result.showAndWait();
-                    showStartMenu(stage);
-                }));
+                () -> showStartMenu(stage), score -> Platform.runLater(() ->
+                        handleGameOver(stage, view, score, GameMode.PUYO, ScoreCategory.PUYO_DIFFICULTY)));
         stage.setTitle("SE Tetris - 뿌요");
         controller.start();
     }
@@ -467,7 +463,7 @@ public class TetrisApplication extends Application {
      * 스코어보드 화면을 표시한다
      *
      */
-    private void handleGameOver(Stage stage, long score, GameMode mode, Difficulty difficulty) {
+    private void handleGameOver(Stage stage, JavaFxGameView view, long score, GameMode mode, Difficulty difficulty) {
         ScoreboardGroup group;
 
         try {
@@ -479,57 +475,42 @@ public class TetrisApplication extends Application {
         }
 
         ScoreCategory category = new ScoreCategory(mode, difficulty);
-        UUID highlightEntryId = null;
 
+        // AI-assisted code start (redesign) 이름은 OS 대화상자 대신 게임 화면 위 카드에서 받는다
         if (group.isRankIn(category, score)) {
-            Optional<String> name = requestPlayerName(stage, score);
-
-            if (name.isPresent()) {
-                ScoreEntry entry = new ScoreEntry(UUID.randomUUID(), name.get(), score,
-                        mode, difficulty);
-
-                ScoreboardGroup updatedGroup = group.addEntry(entry);
-
-                try {
-                    scoreRepository.save(updatedGroup.getAllEntries());
-                    group = updatedGroup;
-                    highlightEntryId = entry.getId();
-                } catch (IOException exception) {
-                    showError(stage, "새 점수 기록을 저장하지 못했습니다.");
-                }
-            }
+            ScoreboardGroup loadedGroup = group;
+            view.showNameEntry(new NameEntryPanel(score, findExpectedRank(loadedGroup, category, score),
+                    name -> saveNewRecord(stage, loadedGroup, category, score, name),
+                    () -> showScoreboard(stage, loadedGroup, category, null)));
+            return;
         }
-        showScoreboard(stage, group, category, highlightEntryId);
+        showScoreboard(stage, group, category, null);
     }
 
     /**
-     * 순위에 오른 점수의 플레이어 이름을 입력받는다
-     *
+     * 입력받은 이름으로 새 기록을 저장하고, 방금 기록을 강조한 스코어보드를 보여 준다.
+     * 저장에 실패하면 알리고 기록 없이 스코어보드를 보여 준다.
      */
-    private Optional<String> requestPlayerName(Stage stage, long score) {
-        TextInputDialog dialog = new TextInputDialog();
+    private void saveNewRecord(Stage stage, ScoreboardGroup group, ScoreCategory category, long score, String name) {
+        ScoreEntry entry = new ScoreEntry(UUID.randomUUID(), name, score, category.mode(), category.difficulty());
+        ScoreboardGroup updatedGroup = group.addEntry(entry);
 
-        dialog.initOwner(stage);
-        dialog.setTitle("새 점수 기록");
-        dialog.setHeaderText("최종 점수: " + score);
-        dialog.setContentText("이름:");
-
-        while (true) {
-            Optional<String> result = dialog.showAndWait();
-
-            if (result.isEmpty()) {
-                return Optional.empty();
-            }
-
-            String name = result.get().strip();
-
-            if (!name.isBlank()) {
-                return Optional.of(name);
-            }
-
-            showError(stage, "이름을 입력해주세요.");
+        try {
+            scoreRepository.save(updatedGroup.getAllEntries());
+        } catch (IOException exception) {
+            showError(stage, "새 점수 기록을 저장하지 못했습니다.");
+            showScoreboard(stage, group, category, null);
+            return;
         }
+        showScoreboard(stage, updatedGroup, category, entry.getId());
     }
+
+    // 이 점수가 기록되면 몇 위가 되는지 (동점은 먼저 기록한 쪽이 위라는 스코어보드 규칙 그대로)
+    private int findExpectedRank(ScoreboardGroup group, ScoreCategory category, long score) {
+        ScoreEntry preview = new ScoreEntry(UUID.randomUUID(), "", score, category.mode(), category.difficulty());
+        return group.getScoreboard(category).addEntry(preview).getRank(preview.getId());
+    }
+    // AI-assisted code end
 
     /**
      * 파일 읽기 또는 저장 실패를 사용자에게 알린다

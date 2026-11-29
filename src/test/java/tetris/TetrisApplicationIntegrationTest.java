@@ -20,24 +20,28 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.api.parallel.Resources;
 
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.event.Event;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 import javafx.stage.Window;
 
 import tetris.model.GameKind;
+import tetris.model.GameMode;
 import tetris.persistence.FileScoreRepository;
 import tetris.persistence.FileSettingsRepository;
 import tetris.settings.WindowSize;
+import tetris.view.NameEntryPanel;
+import tetris.view.SettingsRow;
 
 // AI-assisted code start
 @ResourceLock(Resources.SYSTEM_PROPERTIES)
@@ -95,9 +99,14 @@ class TetrisApplicationIntegrationTest {
     void saveSettingsImmediatelyAndApplyThemAfterRestart() throws Exception {
         onFx(() -> {
             clickButton("설정");
+            // redesign: Enter로 값 바꾸기를 시작하고 ←/→로 바꾼 뒤 Enter로 확정한다
+            pressKey(KeyCode.ENTER);
             pressKey(KeyCode.RIGHT);
+            pressKey(KeyCode.ENTER);
             pressKey(KeyCode.DOWN);
+            pressKey(KeyCode.ENTER);
             pressKey(KeyCode.RIGHT);
+            pressKey(KeyCode.ENTER);
             return null;
         });
 
@@ -116,8 +125,8 @@ class TetrisApplicationIntegrationTest {
             assertEquals(720, stage.getScene().getHeight(), 1.0);
             pressKey(KeyCode.ESCAPE);
             clickButton("설정");
-            assertTrue(hasLabel("화면 크기: 크게"));
-            assertTrue(hasLabel("색맹 모드: 켜짐"));
+            assertTrue(hasSettingRow("화면 크기", "크게"));
+            assertTrue(hasSettingRow("색맹 모드", "켜짐"));
             return null;
         });
     }
@@ -146,7 +155,7 @@ class TetrisApplicationIntegrationTest {
         onFx(() -> {
             pressKey(KeyCode.ESCAPE);
             assertTrue(stage.getScene().lookup("#game-board") == null);
-            assertTrue(hasLabel("Tetris"));
+            assertTrue(hasLabel("TETRIS"));
             return null;
         });
     }
@@ -160,21 +169,8 @@ class TetrisApplicationIntegrationTest {
             for (int index = 0; index < 100; index++) {
                 pressKey(KeyCode.SPACE);
             }
-            Platform.runLater(() -> {
-                try {
-                    DialogPane dialog = Window.getWindows().stream()
-                            .filter(window -> window != stage && window.isShowing())
-                            .map(window -> window.getScene().getRoot())
-                            .filter(DialogPane.class::isInstance)
-                            .map(DialogPane.class::cast)
-                            .findFirst().orElseThrow();
-                    ((TextField) dialog.lookup(".text-field")).setText("T10 tester");
-                    ((Button) dialog.lookupButton(ButtonType.OK)).fire();
-                    nameEntered.complete(null);
-                } catch (Throwable exception) {
-                    nameEntered.completeExceptionally(exception);
-                }
-            });
+            // redesign: 이름은 OS 대화상자가 아니라 게임 화면 위 카드에서 받는다
+            enterNameWhenPanelAppears("T10 tester", nameEntered, 0);
             return null;
         });
 
@@ -191,6 +187,28 @@ class TetrisApplicationIntegrationTest {
         assertTrue(entries.get(0).getScore() > 0);
     }
 
+    // 게임 오버 처리 뒤 이름 입력 카드가 뜨면 이름을 넣고 Enter를 누른다 (뜰 때까지 50ms씩, 최대 5초 기다림)
+    private void enterNameWhenPanelAppears(String name, CompletableFuture<Void> done, int attempt) {
+        try {
+            Node field = stage.getScene().lookup("#" + NameEntryPanel.FIELD_ID);
+            if (field == null) {
+                if (attempt >= 100) {
+                    throw new AssertionError("이름 입력 카드가 뜨지 않음");
+                }
+                PauseTransition wait = new PauseTransition(Duration.millis(50));
+                wait.setOnFinished(event -> enterNameWhenPanelAppears(name, done, attempt + 1));
+                wait.play();
+                return;
+            }
+            ((TextField) field).setText(name);
+            Event.fireEvent(field, new KeyEvent(
+                    KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            done.complete(null);
+        } catch (Throwable exception) {
+            done.completeExceptionally(exception);
+        }
+    }
+
     private Path dataFile(String name) {
         return temporaryDirectory.resolve(".se-tetris").resolve(name);
     }
@@ -203,7 +221,7 @@ class TetrisApplicationIntegrationTest {
             assertTrue(stage.getScene().lookup("#p2p-address") != null);
             clickButton("메뉴로");
             assertEquals("Tetris", stage.getTitle());
-            assertTrue(hasLabel("Tetris"));
+            assertTrue(hasLabel("TETRIS"));
             return null;
         });
         System.out.println("[P2P 통합] 기존 시작 메뉴 → P2P 대기실 → 시작 메뉴 복귀 PASS");
@@ -223,6 +241,33 @@ class TetrisApplicationIntegrationTest {
             return null;
         });
     }
+
+    // AI-assisted code start (redesign) 뿌요도 게임 오버 뒤 이름을 받아 뿌요 순위표에 기록한다
+    @Test
+    void savePuyoGameOverScoreOnPuyoScoreboard() throws Exception {
+        CompletableFuture<Void> nameEntered = new CompletableFuture<>();
+
+        onFx(() -> {
+            clickButton("뿌요 모드 시작");
+            for (int index = 0; index < 200; index++) {
+                pressKey(KeyCode.SPACE);
+            }
+            enterNameWhenPanelAppears("PUYO tester", nameEntered, 0);
+            return null;
+        });
+
+        nameEntered.get(10, TimeUnit.SECONDS);
+        onFx(() -> {
+            assertTrue(hasLabel("PUYO tester"));
+            assertTrue(hasLabel("★"));
+            return null;
+        });
+
+        var entries = new FileScoreRepository(dataFile("scores.json")).load();
+        assertEquals(1, entries.size());
+        assertEquals(GameMode.PUYO, entries.get(0).getMode());
+    }
+    // AI-assisted code end
 
     @Test
     void startLocalPuyoForBothPlayersAndRouteKeysSeparately() throws Exception {
@@ -257,6 +302,14 @@ class TetrisApplicationIntegrationTest {
                 .filter(candidate -> candidate.getText().equals(text))
                 .findFirst().orElseThrow();
         button.fire();
+    }
+
+    // 설정 화면의 한 줄(이름 + 값)이 보이는지 확인한다 (redesign: 이름과 값이 따로 보인다)
+    private boolean hasSettingRow(String name, String value) {
+        stage.getScene().getRoot().applyCss();
+        return stage.getScene().getRoot().lookupAll("." + SettingsRow.STYLE_CLASS).stream()
+                .map(SettingsRow.class::cast)
+                .anyMatch(row -> row.getName().equals(name) && row.getValueText().equals(value));
     }
 
     private boolean hasLabel(String text) {

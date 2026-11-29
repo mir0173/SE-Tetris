@@ -9,6 +9,7 @@ public class GameSettings {
     private static final WindowSize DEFAULT_WINDOW_SIZE = WindowSize.MEDIUM;
     private static final boolean DEFAULT_COLOR_BLIND_MODE = false;
     private static final Difficulty DEFAULT_DIFFICULTY = Difficulty.NORMAL;
+    private static final boolean DEFAULT_REDUCED_EFFECTS = false; // AI-assisted (redesign)
     private static final Map<GameCommand, String> DEFAULT_KEY_BINDINGS = Map.of(
         GameCommand.MOVE_LEFT, "LEFT",
         GameCommand.MOVE_RIGHT, "RIGHT",
@@ -26,6 +27,7 @@ public class GameSettings {
     private final boolean colorBlindMode;
     private final Difficulty difficulty;
     private final BattleKeyBindings battleKeyBindings; // AI-assisted (T17)
+    private final boolean reducedEffects; // AI-assisted (redesign) 흔들림·낙하 장식 같은 연출을 줄인다
 
     // AI-assisted code start
     /** 대전 키는 기본값을 쓴다 (대전 키가 생기기 전부터 쓰던 생성자) */
@@ -33,8 +35,14 @@ public class GameSettings {
         this(windowSize, keyBindings, colorBlindMode, difficulty, BattleKeyBindings.defaults());
     }
 
+    /** 효과 줄이기는 끈다 (효과 줄이기가 생기기 전부터 쓰던 생성자) */
     public GameSettings(WindowSize windowSize, Map<GameCommand, String> keyBindings, boolean colorBlindMode,
             Difficulty difficulty, BattleKeyBindings battleKeyBindings) {
+        this(windowSize, keyBindings, colorBlindMode, difficulty, battleKeyBindings, DEFAULT_REDUCED_EFFECTS);
+    }
+
+    public GameSettings(WindowSize windowSize, Map<GameCommand, String> keyBindings, boolean colorBlindMode,
+            Difficulty difficulty, BattleKeyBindings battleKeyBindings, boolean reducedEffects) {
         if (difficulty == null) {
             throw new NullPointerException("null difficulty");
         }
@@ -46,6 +54,7 @@ public class GameSettings {
         this.colorBlindMode = colorBlindMode;
         this.difficulty = difficulty;
         this.battleKeyBindings = battleKeyBindings;
+        this.reducedEffects = reducedEffects;
     }
     // AI-assisted code end
 
@@ -86,6 +95,10 @@ public class GameSettings {
     // AI-assisted code start
     public BattleKeyBindings getBattleKeyBindings() {
         return battleKeyBindings;
+    }
+
+    public boolean isReducedEffects() {
+        return reducedEffects;
     }
     // AI-assisted code end
 }

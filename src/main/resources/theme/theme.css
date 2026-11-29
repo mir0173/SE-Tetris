@@ -178,4 +178,209 @@
     -fx-background-insets: 4 0 0 4, 0 4 4 0, 1.5 5.5 5.5 1.5;
 }
 
+/* ---------- 설정 화면: 묶음 제목, 줄(선택 = 먹으로 칠함), 값, 키캡 ---------- */
+.settings-group {
+    -fx-text-fill: #1f5fd6;
+    -fx-padding: 0 0 2 2;
+    -fx-border-color: transparent transparent #1f5fd6 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.settings-row {
+    -fx-padding: 3 8 3 4;
+    -fx-min-height: 30px;
+}
+
+.settings-row:hover {
+    -fx-background-color: rgba(31, 95, 214, 0.08);
+}
+
+.settings-row.selected {
+    -fx-background-color: #14243d;
+}
+
+.settings-marker {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 10px;
+}
+
+.settings-name {
+    -fx-text-fill: #14243d;
+}
+
+.settings-row.selected .settings-name,
+.settings-row.selected .settings-value {
+    -fx-text-fill: #ffffff;
+}
+
+/* 값을 바꾸는 중(Enter를 누른 뒤) 값 양옆의 ◀ ▶ */
+.settings-arrow {
+    -fx-text-fill: #1f5fd6;
+    -fx-font-size: 10px;
+}
+
+.settings-row.selected .settings-arrow {
+    -fx-text-fill: #9fc0ff;
+}
+
+.settings-value {
+    -fx-font-family: "IBM Plex Sans KR";
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-text-fill: #14243d;
+}
+
+.settings-keycap {
+    -fx-font-family: "IBM Plex Mono";
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+    -fx-text-fill: #14243d;
+    -fx-min-width: 34px;
+    -fx-alignment: center;
+    -fx-padding: 1 9 3 7;
+    -fx-background-color: #14243d, #14243d, #ffffff;
+    -fx-background-insets: 2 0 0 2, 0 2 2 0, 1.5 3.5 3.5 1.5;
+}
+
+/* 선택된 줄(먹 바탕) 위의 키캡은 파란 그림자로 바꿔 모양이 보이게 한다 */
+.settings-row.selected .settings-keycap {
+    -fx-background-color: #1f5fd6, #ffffff, #ffffff;
+}
+
+.settings-keycap.arrow-key {
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 15px;
+    -fx-padding: 0 9 2 7;
+}
+
+.settings-row.waiting .settings-keycap {
+    -fx-font-family: "IBM Plex Sans KR";
+    -fx-font-size: 12px;
+    -fx-text-fill: #1f5fd6;
+}
+
+.settings-row.conflict .settings-name {
+    -fx-text-fill: #e0442c;
+}
+
+.settings-row.conflict .settings-keycap {
+    -fx-text-fill: #e0442c;
+    -fx-background-color: #e0442c, #e0442c, #ffffff;
+}
+
+.settings-row.selected.conflict .settings-name {
+    -fx-text-fill: #ff8a78;
+}
+
+.settings-message-error {
+    -fx-text-fill: #e0442c;
+}
+
+/* ---------- 스코어보드 (시안): 붙은 버튼 칸, 줄마다 흰 카드, 1~3위 메달, 방금 기록 강조 ---------- */
+.score-tab {
+    -fx-padding: 2 12 2 12;
+    -fx-background-color: #ffffff;
+    -fx-border-color: #14243d;
+    -fx-border-width: 1.5;
+    -fx-text-fill: #5f7491;
+}
+
+.score-tab:hover {
+    -fx-background-color: #e8f0ff;
+}
+
+.score-tab.on {
+    -fx-background-color: #14243d;
+    -fx-text-fill: #ffffff;
+}
+
+/* 뿌요를 볼 때 난이도 칸: 고를 수 없음 */
+.score-tab.off {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #b5c3d3;
+    -fx-text-fill: #b5c3d3;
+}
+
+.score-tab-arrow {
+    -fx-text-fill: #1f5fd6;
+}
+
+.score-cell {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #c8d6e6;
+    -fx-border-width: 1 0 1 0;
+    -fx-text-fill: #14243d;
+}
+
+.score-cell.first {
+    -fx-border-width: 1 0 1 1;
+}
+
+.score-cell.last {
+    -fx-border-width: 1 1 1 0;
+}
+
+.score-cell.score-empty {
+    -fx-text-fill: #9fb0c4;
+}
+
+.score-cell.score-highlight {
+    -fx-background-color: #e8f0ff;
+    -fx-border-color: #1f5fd6;
+    -fx-border-width: 1.5 0 1.5 0;
+}
+
+.score-cell.score-highlight.first {
+    -fx-border-width: 1.5 0 1.5 1.5;
+}
+
+.score-cell.score-highlight.last {
+    -fx-border-width: 1.5 1.5 1.5 0;
+    -fx-text-fill: #1f5fd6;
+}
+
+/* 1~3위 순위 칸 전체를 금·은·동으로 칠하고 번호는 흰 글자 (방금 기록 줄이어도 메달 색 유지) */
+.score-cell.medal {
+    -fx-text-fill: #ffffff;
+}
+
+.score-cell.medal-gold,
+.score-cell.score-highlight.medal-gold {
+    -fx-background-color: #c79a12;
+}
+
+.score-cell.medal-silver,
+.score-cell.score-highlight.medal-silver {
+    -fx-background-color: #8392a3;
+}
+
+.score-cell.medal-bronze,
+.score-cell.score-highlight.medal-bronze {
+    -fx-background-color: #b06a35;
+}
+
+/* ---------- 게임 오버 이름 입력 카드 ---------- */
+.name-entry {
+    -fx-padding: 18 26 16 22;
+    /* 오른쪽 아래로 4px 어긋난 먹 그림자 (일시정지 카드와 같은 모양) */
+    -fx-background-color: #14243d, #14243d, #ffffff;
+    -fx-background-insets: 4 0 0 4, 0 4 4 0, 1.5 5.5 5.5 1.5;
+}
+
+.name-entry-rank {
+    -fx-text-fill: #1f5fd6;
+}
+
+.name-entry .key-hint-bar {
+    -fx-background-color: transparent;
+    -fx-padding: 2 0 0 0;
+}
+
+/* 키보드로 고른 버튼(설정 화면의 "메뉴로" 등)은 포커스 버튼과 같게 칠한다 */
+.button.selected {
+    -fx-background-color: #14243d;
+    -fx-background-insets: 0;
+    -fx-text-fill: #ffffff;
+}
+
 /* AI-assisted code end */

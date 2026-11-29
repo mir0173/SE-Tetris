@@ -3,6 +3,9 @@ package tetris.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -148,6 +151,42 @@ class JavaFxGameViewTest {
             }
         });
     }
+
+    // AI-assisted code start (redesign) 게임 오버 이름 입력 카드
+    @Test
+    void showNameEntryCardOverGameWindow() throws Exception {
+        runOnFxThread(() -> {
+            Stage stage = new Stage();
+
+            try {
+                // given: 1인 게임 창
+                JavaFxGameView view = new JavaFxGameView(stage, GameSettings.defaults());
+                NameEntryPanel panel = new NameEntryPanel(100L, 1, name -> { }, () -> { });
+
+                // when
+                view.showNameEntry(panel);
+
+                // then: 같은 창 안에 카드가 뜬다 (OS 대화상자가 아님)
+                assertSame(panel, stage.getScene().lookup("#" + NameEntryPanel.ID));
+                assertNotNull(stage.getScene().lookup("#" + NameEntryPanel.FIELD_ID));
+            } finally {
+                stage.close();
+            }
+        });
+    }
+
+    @Test
+    void rejectNameEntryCardInBattlePanel() throws Exception {
+        runOnFxThread(() -> {
+            // given: 대전 화면 부품 (대전은 스코어보드에 기록하지 않는다)
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+
+            // when / then
+            assertThrows(IllegalStateException.class,
+                    () -> view.showNameEntry(new NameEntryPanel(100L, 1, name -> { }, () -> { })));
+        });
+    }
+    // AI-assisted code end
 
     @Test
     void updateScoreAndDropInterval() throws Exception {

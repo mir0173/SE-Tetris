@@ -94,7 +94,8 @@ public class FileSettingsRepository implements SettingsRepository {
                 new BattleKeyData(
                         createKeyNameMap(battleKeys.getFirstPlayerKeys()),
                         createKeyNameMap(battleKeys.getSecondPlayerKeys()),
-                        createKeyNameMap(battleKeys.getSharedKeys())));
+                        createKeyNameMap(battleKeys.getSharedKeys())),
+                settings.isReducedEffects());
     }
 
     // 명령 → 키 이름 Map을 JSON에 쓸 문자열 Map으로 바꾼다
@@ -114,7 +115,8 @@ public class FileSettingsRepository implements SettingsRepository {
                 normalizeKeyBindings(data.keyBindings),
                 data.colorBlindMode,
                 data.difficulty == null ? GameSettings.getDefaultDifficulty() : data.difficulty,
-                createBattleKeyBindings(data.battleKeyBindings));
+                createBattleKeyBindings(data.battleKeyBindings),
+                data.reducedEffects); // AI-assisted (redesign) 값이 없는 예전 파일이면 false(꺼짐)
     }
 
     // 저장된 대전 키를 묶음마다 기본값과 합친다. 대전 키가 없는 예전 파일이면 기본값을 쓴다.
@@ -229,15 +231,17 @@ public class FileSettingsRepository implements SettingsRepository {
         private final boolean colorBlindMode;
         private final Difficulty difficulty;
         private final BattleKeyData battleKeyBindings; // AI-assisted
+        private final boolean reducedEffects; // AI-assisted (redesign)
 
         // AI-assisted code start
         private SettingsData(WindowSize windowSize, Map<String, String> keyBindings, boolean colorBlindMode,
-                Difficulty difficulty, BattleKeyData battleKeyBindings) {
+                Difficulty difficulty, BattleKeyData battleKeyBindings, boolean reducedEffects) {
             this.windowSize = windowSize;
             this.keyBindings = keyBindings;
             this.colorBlindMode = colorBlindMode;
             this.difficulty = difficulty;
             this.battleKeyBindings = battleKeyBindings;
+            this.reducedEffects = reducedEffects;
         }
         // AI-assisted code end
     }

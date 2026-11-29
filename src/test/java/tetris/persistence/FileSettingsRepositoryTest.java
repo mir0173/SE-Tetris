@@ -508,6 +508,44 @@ class FileSettingsRepositoryTest {
         return keys;
     }
 
+    // ---------- 효과 줄이기 ----------
+
+    @Test
+    void saveAndLoadReducedEffects() throws IOException {
+        // given: 효과 줄이기를 켠 설정
+        GameSettings settings = new GameSettings(WindowSize.SMALL, GameSettings.getDefaultKeyBindings(), false,
+                Difficulty.EASY, BattleKeyBindings.defaults(), true);
+
+        // when: 저장하고 프로그램을 다시 실행한 것처럼 불러온다
+        repository.save(settings);
+        GameSettings loaded = new FileSettingsRepository(settingsFile).load();
+
+        // then
+        assertTrue(loaded.isReducedEffects());
+        assertSameSettings(settings, loaded);
+    }
+
+    @Test
+    void turnOffReducedEffectsWhenFileHasNoSuchValue() throws IOException {
+        // given: 효과 줄이기가 생기기 전에 저장된 설정 파일
+        Files.writeString(settingsFile, """
+                {
+                  "windowSize": "LARGE",
+                  "colorBlindMode": true,
+                  "difficulty": "HARD"
+                }
+                """);
+
+        // when
+        GameSettings loaded = repository.load();
+
+        // then: 기존 값은 그대로, 효과 줄이기만 꺼짐
+        assertFalse(loaded.isReducedEffects());
+        assertEquals(WindowSize.LARGE, loaded.getWindowSize());
+        assertTrue(loaded.isColorBlindMode());
+        assertEquals(Difficulty.HARD, loaded.getDifficulty());
+    }
+
     private static void assertSameBattleKeys(BattleKeyBindings expected, BattleKeyBindings actual) {
         assertEquals(expected.getFirstPlayerKeys(), actual.getFirstPlayerKeys());
         assertEquals(expected.getSecondPlayerKeys(), actual.getSecondPlayerKeys());
@@ -534,6 +572,7 @@ class FileSettingsRepositoryTest {
         assertEquals(expected.isColorBlindMode(), actual.isColorBlindMode());
         assertEquals(expected.getKeyBindings(), actual.getKeyBindings());
         assertEquals(expected.getDifficulty(), actual.getDifficulty());
+        assertEquals(expected.isReducedEffects(), actual.isReducedEffects());
     }
 
     /**

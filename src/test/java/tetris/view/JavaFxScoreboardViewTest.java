@@ -27,7 +27,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.Border;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -54,8 +55,9 @@ import tetris.scoreboard.ScoreboardGroup;
 class JavaFxScoreboardViewTest {
 
     // AI-assisted code start
-    private static final String TITLE_TEXT = "★ H I G H  S C O R E ★";
-    private static final String NORMAL_MODE_TEXT = "일 반";
+    private static final String TITLE_TEXT = "HIGH SCORE"; // redesign: 시안대로
+    private static final String NORMAL_MODE_TEXT = "일반";
+    private static final String PUYO_MODE_TEXT = "뿌요";
     private static final String ITEM_MODE_TEXT = "아이템";
     private static final String EASY_TEXT = "EASY";
     private static final String NORMAL_TEXT = "NORMAL";
@@ -65,9 +67,9 @@ class JavaFxScoreboardViewTest {
     private static final String BACK_BUTTON_TEXT = "메뉴로 돌아가기";
     private static final String EXIT_BUTTON_TEXT = "게임 종료";
     private static final String MARKER_TEXT = "★";
+    private static final String NO_MARKER_TEXT = ""; // redesign: 줄마다 ★ 칸이 있고 방금 기록 줄에만 ★
     private static final String EMPTY_NAME_TEXT = "---";
     private static final String EMPTY_SCORE_TEXT = "000000";
-    private static final String LEADER_TEXT = "·········";
 
     private static final String MODE_ROW_ID = "#modeRow";
     private static final String DIFFICULTY_ROW_ID = "#difficultyRow";
@@ -76,14 +78,14 @@ class JavaFxScoreboardViewTest {
 
     private static final int RANK_COLUMN = 0;
     private static final int NAME_COLUMN = 1;
-    private static final int LEADER_COLUMN = 2;
-    private static final int SCORE_COLUMN = 3;
-    private static final int MARKER_COLUMN = 4;
+    // redesign: 이름과 점수 사이 점선 열을 없앴다 (순위, 이름, 점수, ★)
+    private static final int SCORE_COLUMN = 2;
+    private static final int MARKER_COLUMN = 3;
     private static final int MAX_ROWS = 10;
     private static final int BACK_MENU_INDEX = 0;
     private static final int EXIT_MENU_INDEX = 1;
     private static final int MENU_COUNT = 2;
-    private static final int COLUMN_COUNT = 5;
+    private static final int COLUMN_COUNT = 4;
     private static final int FOCUS_MODE = 0;
     private static final int FOCUS_DIFFICULTY = 1;
     private static final int FOCUS_BACK = 2;
@@ -96,6 +98,7 @@ class JavaFxScoreboardViewTest {
     private static final ScoreCategory ITEM_EASY = new ScoreCategory(GameMode.ITEM, Difficulty.EASY);
     private static final ScoreCategory ITEM_NORMAL = new ScoreCategory(GameMode.ITEM, Difficulty.NORMAL);
     private static final ScoreCategory ITEM_HARD = new ScoreCategory(GameMode.ITEM, Difficulty.HARD);
+    private static final ScoreCategory PUYO = new ScoreCategory(GameMode.PUYO, ScoreCategory.PUYO_DIFFICULTY);
 
     private int backCalls;
     private int exitCalls;
@@ -157,7 +160,7 @@ class JavaFxScoreboardViewTest {
     @Test
     void underlineModeAndDifficultyOfInitialCategory() throws Exception {
         runOnFxThread(() -> {
-            // given & when & then: 처음 보여줄 조합 6가지 모두 해당 탭에만 밑줄이 있다
+            // given & when & then: 처음 보여줄 조합 7가지(뿌요 포함) 모두 해당 탭만 골라져 있다
             for (ScoreCategory category : ScoreCategory.getAllCategories()) {
                 JavaFxScoreboardView view = createView(List.of(), category, null);
 
@@ -227,19 +230,21 @@ class JavaFxScoreboardViewTest {
     @Test
     void wrapModeAroundBothEnds() throws Exception {
         runOnFxThread(() -> {
-            // given: 마지막 모드(아이템)
+            // given: 아이템 NORMAL
             JavaFxScoreboardView lastView = createView(List.of(), ITEM_NORMAL, null);
 
-            // when & then: 아이템에서 →는 일반으로
+            // when & then: 아이템 → 뿌요(마지막 모드) → 일반(처음으로 돌아옴)
+            pressKey(lastView, KeyCode.RIGHT);
+            assertSelectedTabs(lastView, PUYO);
             pressKey(lastView, KeyCode.RIGHT);
             assertSelectedTabs(lastView, NORMAL_NORMAL);
 
             // given: 첫 번째 모드(일반)
             JavaFxScoreboardView firstView = createView(List.of(), NORMAL_NORMAL, null);
 
-            // when & then: 일반에서 ←는 아이템으로
+            // when & then: 일반에서 ←는 마지막 모드(뿌요)로
             pressKey(firstView, KeyCode.LEFT);
-            assertSelectedTabs(firstView, ITEM_NORMAL);
+            assertSelectedTabs(firstView, PUYO);
         });
     }
 
@@ -349,7 +354,6 @@ class JavaFxScoreboardViewTest {
             // then: 점수 높은 순으로 순위는 두 자리, 점수는 6자리로 표시되고 이름과 점수 사이에 점선이 있다
             assertEquals("01", findCellText(grid, RANK_COLUMN, 0));
             assertEquals("high", findCellText(grid, NAME_COLUMN, 0));
-            assertEquals(LEADER_TEXT, findCellText(grid, LEADER_COLUMN, 0));
             assertEquals("000300", findCellText(grid, SCORE_COLUMN, 0));
 
             assertEquals("02", findCellText(grid, RANK_COLUMN, 1));
@@ -408,7 +412,6 @@ class JavaFxScoreboardViewTest {
             for (int row = 3; row < MAX_ROWS; row++) {
                 assertEquals(String.format("%02d", row + 1), findCellText(grid, RANK_COLUMN, row));
                 assertEquals(EMPTY_NAME_TEXT, findCellText(grid, NAME_COLUMN, row));
-                assertEquals(LEADER_TEXT, findCellText(grid, LEADER_COLUMN, row));
                 assertEquals(EMPTY_SCORE_TEXT, findCellText(grid, SCORE_COLUMN, row));
             }
         });
@@ -548,8 +551,8 @@ class JavaFxScoreboardViewTest {
             // then: 별 표시는 강조 대상 줄(2등, 행 번호 1)에만 하나 있다
             assertEquals(1, countMarkers(grid));
             assertEquals(MARKER_TEXT, findCellText(grid, MARKER_COLUMN, 1));
-            assertNull(findCellText(grid, MARKER_COLUMN, 0));
-            assertNull(findCellText(grid, MARKER_COLUMN, 2));
+            assertEquals(NO_MARKER_TEXT, findCellText(grid, MARKER_COLUMN, 0));
+            assertEquals(NO_MARKER_TEXT, findCellText(grid, MARKER_COLUMN, 2));
         });
     }
 
@@ -594,9 +597,9 @@ class JavaFxScoreboardViewTest {
             // when & then: 다른 조합에서는 별이 없다가, 그 조합(아이템 HARD)으로 넘기면 별이 나타난다
             assertEquals(0, countMarkers(getGrid(view)));
 
-            pressKey(view, KeyCode.LEFT);
+            pressKey(view, KeyCode.RIGHT); // 일반 → 아이템
             pressKey(view, KeyCode.DOWN);
-            pressKey(view, KeyCode.LEFT);
+            pressKey(view, KeyCode.LEFT); // EASY → HARD
 
             assertSelectedTabs(view, ITEM_HARD);
             assertEquals(1, countMarkers(getGrid(view)));
@@ -617,7 +620,7 @@ class JavaFxScoreboardViewTest {
             // then: 별은 실제 기록 줄에만 있고 빈 줄에는 없다
             assertEquals(1, countMarkers(grid));
             for (int row = 1; row < MAX_ROWS; row++) {
-                assertNull(findCellText(grid, MARKER_COLUMN, row));
+                assertEquals(NO_MARKER_TEXT, findCellText(grid, MARKER_COLUMN, row));
             }
         });
     }
@@ -994,9 +997,9 @@ class JavaFxScoreboardViewTest {
             double widthWithoutMarker = getGrid(view).prefWidth(-1);
 
             // when: ★이 있는 조합(아이템 HARD)으로 넘긴다
-            pressKey(view, KeyCode.LEFT);
+            pressKey(view, KeyCode.RIGHT); // 일반 → 아이템
             pressKey(view, KeyCode.DOWN);
-            pressKey(view, KeyCode.LEFT);
+            pressKey(view, KeyCode.LEFT); // EASY → HARD
 
             // then: ★이 생겨도 너비가 변하지 않는다
             assertEquals(1, countMarkers(getGrid(view)));
@@ -1015,6 +1018,186 @@ class JavaFxScoreboardViewTest {
                 assertTrue(getMenuRow(view, i).getSpacing() > 0);
             }
         });
+    }
+
+    // ---------- 메달, 형광펜 강조 (redesign) ----------
+
+    @Test
+    void markTopThreeRanksWithMedalsOnly() throws Exception {
+        runOnFxThread(() -> {
+            // given: 기록 4개
+            JavaFxScoreboardView view = createView(List.of(
+                    createEntry("a", 400L), createEntry("b", 300L), createEntry("c", 200L), createEntry("d", 100L)),
+                    NORMAL_NORMAL, null);
+            GridPane grid = getGrid(view);
+
+            // when / then: 1~3위 순위 칸에만 메달(금·은·동) 표시, 번호 글자는 그대로
+            for (int row = 0; row < 3; row++) {
+                Label rank = findCellLabel(grid, RANK_COLUMN, row);
+                assertTrue(rank.getStyleClass().contains(JavaFxScoreboardView.MEDAL_STYLE_CLASS), "행 " + row);
+                assertTrue(rank.getStyleClass().contains(JavaFxScoreboardView.MEDAL_STYLE_CLASSES.get(row)), "행 " + row);
+                assertEquals(String.format("%02d", row + 1), rank.getText());
+            }
+            assertFalse(findCellLabel(grid, RANK_COLUMN, 3).getStyleClass()
+                    .contains(JavaFxScoreboardView.MEDAL_STYLE_CLASS));
+        });
+    }
+
+    @Test
+    void giveNoMedalToEmptyRows() throws Exception {
+        runOnFxThread(() -> {
+            // given: 기록 1개
+            JavaFxScoreboardView view = createView(List.of(createEntry("a", 100L)), NORMAL_NORMAL, null);
+            GridPane grid = getGrid(view);
+
+            // when / then: 빈 2·3위 줄에는 메달이 없다
+            assertTrue(findCellLabel(grid, RANK_COLUMN, 0).getStyleClass()
+                    .contains(JavaFxScoreboardView.MEDAL_STYLE_CLASS));
+            for (int row = 1; row < 3; row++) {
+                assertFalse(findCellLabel(grid, RANK_COLUMN, row).getStyleClass()
+                        .contains(JavaFxScoreboardView.MEDAL_STYLE_CLASS), "행 " + row);
+            }
+        });
+    }
+
+    @Test
+    void paintWholeJustRecordedRowWithHighlight() throws Exception {
+        runOnFxThread(() -> {
+            // given: 방금 기록이 2위
+            ScoreEntry highlighted = createEntry("me", 200L);
+            JavaFxScoreboardView view = createView(List.of(
+                    createEntry("first", 300L), highlighted, createEntry("third", 100L)),
+                    NORMAL_NORMAL, highlighted.getId());
+            GridPane grid = getGrid(view);
+
+            // when / then: 2위 줄의 모든 칸(★ 포함)만 강조된다
+            for (int column = RANK_COLUMN; column <= SCORE_COLUMN + 1; column++) {
+                assertTrue(findCellLabel(grid, column, 1).getStyleClass()
+                        .contains(JavaFxScoreboardView.HIGHLIGHT_STYLE_CLASS), "열 " + column);
+            }
+            for (int column = RANK_COLUMN; column <= SCORE_COLUMN; column++) {
+                assertFalse(findCellLabel(grid, column, 0).getStyleClass()
+                        .contains(JavaFxScoreboardView.HIGHLIGHT_STYLE_CLASS), "열 " + column);
+            }
+        });
+    }
+
+    // ---------- 뿌요 기록 (redesign) ----------
+
+    @Test
+    void showPuyoEntriesOnPuyoBoardOnly() throws Exception {
+        runOnFxThread(() -> {
+            // given: 뿌요 기록과 일반 기록
+            JavaFxScoreboardView view = createView(List.of(
+                    createEntry("puyo", 900L, PUYO), createEntry("tetris", 500L, NORMAL_NORMAL)), PUYO, null);
+
+            // when / then: 뿌요 순위표에는 뿌요 기록만 있다
+            assertEquals("puyo", findCellText(getGrid(view), NAME_COLUMN, 0));
+            assertEquals(EMPTY_NAME_TEXT, findCellText(getGrid(view), NAME_COLUMN, 1));
+        });
+    }
+
+    @Test
+    void skipDifficultyRowWhileShowingPuyo() throws Exception {
+        runOnFxThread(() -> {
+            // given: 뿌요를 보고 있고 포커스는 모드 줄
+            JavaFxScoreboardView view = createView(List.of(), PUYO, null);
+
+            // when: ↓
+            pressKey(view, KeyCode.DOWN);
+
+            // then: 난이도 줄을 건너뛰고 메뉴로 돌아가기로 간다
+            assertEquals(FOCUS_BACK, findFocusedRowIndex(view));
+
+            // when: ↑
+            pressKey(view, KeyCode.UP);
+
+            // then: 다시 모드 줄
+            assertEquals(FOCUS_MODE, findFocusedRowIndex(view));
+        });
+    }
+
+    @Test
+    void returnToLastDifficultyAfterPassingPuyo() throws Exception {
+        runOnFxThread(() -> {
+            // given: 아이템 HARD
+            JavaFxScoreboardView view = createView(List.of(), ITEM_HARD, null);
+
+            // when: 아이템 → 뿌요 → 일반
+            pressKey(view, KeyCode.RIGHT);
+            pressKey(view, KeyCode.RIGHT);
+
+            // then: 뿌요에 가기 전에 보던 난이도(HARD)로 돌아온다
+            assertSelectedTabs(view, NORMAL_HARD);
+        });
+    }
+
+    // ---------- 마우스로 모드·난이도 고르기 (redesign) ----------
+
+    @Test
+    void clickModeTabToShowThatMode() throws Exception {
+        runOnFxThread(() -> {
+            // given: 일반 EASY, 포커스는 아래 메뉴
+            JavaFxScoreboardView view = createView(List.of(), NORMAL_EASY, null);
+            pressKeyTimes(view, KeyCode.DOWN, FOCUS_BACK);
+
+            // when
+            click(findLabel(getRow(view, MODE_ROW_ID), ITEM_MODE_TEXT));
+
+            // then: 난이도는 그대로 두고 모드만 바뀌며, 포커스는 모드 줄로 온다
+            assertSelectedTabs(view, ITEM_EASY);
+            assertEquals(FOCUS_MODE, findFocusedRowIndex(view));
+        });
+    }
+
+    @Test
+    void clickDifficultyTabToShowThatDifficulty() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxScoreboardView view = createView(List.of(), NORMAL_EASY, null);
+
+            // when
+            click(findLabel(getRow(view, DIFFICULTY_ROW_ID), HARD_TEXT));
+
+            // then
+            assertSelectedTabs(view, NORMAL_HARD);
+            assertEquals(FOCUS_DIFFICULTY, findFocusedRowIndex(view));
+        });
+    }
+
+    @Test
+    void ignoreClickOnDifficultyTabsWhileShowingPuyo() throws Exception {
+        runOnFxThread(() -> {
+            // given: 뿌요는 난이도가 없다
+            JavaFxScoreboardView view = createView(List.of(), PUYO, null);
+
+            // when
+            click(findLabel(getRow(view, DIFFICULTY_ROW_ID), HARD_TEXT));
+
+            // then: 그대로 뿌요, 포커스도 모드 줄 그대로
+            assertSelectedTabs(view, PUYO);
+            assertEquals(FOCUS_MODE, findFocusedRowIndex(view));
+        });
+    }
+
+    @Test
+    void clickArrowToMoveOneStep() throws Exception {
+        runOnFxThread(() -> {
+            // given: 처음 포커스는 모드 줄이라 모드 줄 ◀ ▶가 보인다
+            JavaFxScoreboardView view = createView(List.of(), NORMAL_EASY, null);
+
+            // when
+            click(findLabel(getRow(view, MODE_ROW_ID), RIGHT_ARROW_TEXT));
+
+            // then
+            assertSelectedTabs(view, ITEM_EASY);
+        });
+    }
+
+    private static void click(Label label) {
+        assertNotNull(label, "누를 Label을 찾을 수 없음");
+        Event.fireEvent(label, new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
+                false, false, false, false, true, false, false, true, false, true, null));
     }
 
     // ---------- 도우미 ----------
@@ -1134,6 +1317,17 @@ class JavaFxScoreboardViewTest {
                 "일반 탭 밑줄: " + expected);
         assertEquals(expected.mode() == GameMode.ITEM, isUnderlined(findLabel(modeRow, ITEM_MODE_TEXT)),
                 "아이템 탭 밑줄: " + expected);
+        assertEquals(expected.mode() == GameMode.PUYO, isUnderlined(findLabel(modeRow, PUYO_MODE_TEXT)),
+                "뿌요 탭: " + expected);
+        if (!expected.hasDifficulty()) {
+            // 뿌요는 난이도가 없으므로 난이도 칸은 모두 고를 수 없는(흐린) 상태다
+            for (String text : List.of(EASY_TEXT, NORMAL_TEXT, HARD_TEXT)) {
+                Label tab = findLabel(difficultyRow, text);
+                assertFalse(isUnderlined(tab), text + " 탭: " + expected);
+                assertTrue(tab.getStyleClass().contains(JavaFxScoreboardView.TAB_DISABLED_STYLE_CLASS), text);
+            }
+            return;
+        }
         assertEquals(expected.difficulty() == Difficulty.EASY, isUnderlined(findLabel(difficultyRow, EASY_TEXT)),
                 "EASY 탭 밑줄: " + expected);
         assertEquals(expected.difficulty() == Difficulty.NORMAL, isUnderlined(findLabel(difficultyRow, NORMAL_TEXT)),
@@ -1156,17 +1350,11 @@ class JavaFxScoreboardViewTest {
     }
 
     /**
-     * Label에 아래쪽 테두리(밑줄)가 있는지 확인한다.
+     * 탭이 골라져 있는지(먹색으로 채운 칸인지) 확인한다. (redesign: 밑줄 대신 붙은 버튼 칸)
      */
     private boolean isUnderlined(Label label) {
         assertNotNull(label, "탭 Label을 찾을 수 없음");
-
-        Border border = label.getBorder();
-        if (border == null || border.getStrokes().isEmpty()) {
-            return false;
-        }
-
-        return border.getStrokes().get(0).getWidths().getBottom() > 0;
+        return label.getStyleClass().contains(JavaFxScoreboardView.TAB_SELECTED_STYLE_CLASS);
     }
 
     /**

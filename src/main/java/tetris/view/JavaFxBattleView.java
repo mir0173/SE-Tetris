@@ -270,7 +270,8 @@ public final class JavaFxBattleView {
             keys.putAll(playerKeys);
             keys.putAll(sharedKeys);
             GameSettings panelSettings = new GameSettings(settings.getWindowSize(), keys,
-                    settings.isColorBlindMode(), settings.getDifficulty(), settings.getBattleKeyBindings());
+                    settings.isColorBlindMode(), settings.getDifficulty(), settings.getBattleKeyBindings(),
+                    settings.isReducedEffects()); // AI-assisted (redesign)
 
             board = JavaFxGameView.createEmbedded(panelSettings);
             board.setKeyHelpVisible(false);

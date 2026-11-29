@@ -38,10 +38,14 @@ import tetris.settings.WindowSize;
  * 대전 키 설정 화면 (설정 화면의 "대전 키 설정" 줄에서 들어온다)
  *
  * 동작 약속 (기존 설정 화면과 같은 조작)
- * - 줄 18개를 위에서 아래 순서로 선택한다: 1P 7개 → 2P 7개 → 공용 2개 → 대전 키 기본값 → 뒤로
+ * - 줄 18개: 1P 7개, 2P 7개, 공용 2개, 대전 키 기본값, 뒤로 (redesign: 칸 이동)
+ *   1P 칸 = 1P 7개 + 공용 일시정지, 2P 칸 = 2P 7개 + 공용 경기 중단, 그 아래 기본값 → 뒤로.
+ *   ↑/↓는 칸 안에서(칸 아래 → 기본값 → 뒤로 → 다시 칸 맨 위), ←/→는 옆 칸의 같은 높이로
  *   (명령 순서: 왼쪽 이동, 오른쪽 이동, 시계 방향 회전, 소프트 드롭, 하드 드롭, 홀드, 반시계 방향 회전 / 공용: 일시정지, 경기 중단)
  * - 줄 id: battle-key-{first|second|shared}-{GameCommand 이름}, battle-key-reset, battle-key-back. 메시지 #battle-key-message
- * - 줄 글자: 선택된 줄은 "▶ ", 아닌 줄은 "   "로 시작. 키 줄은 "1P 왼쪽 이동: F" 형식 (대상 + 명령 + ": " + 키)
+ * - 키 줄은 이름(명령)과 키캡(키)으로 보인다. 1P·2P·공용은 묶음 제목으로 구분한다 (redesign).
+ *   테스트는 "이름: 키" 형식으로 읽는다. 키는 화면용 글자(KeyNames: LEFT → ←, ESCAPE → ESC 등)
+ * - 선택된 줄과 뒤로 버튼에는 selected 스타일 클래스가 붙는다
  * - ↑/↓ 이동(양 끝 순환), Enter: 키 줄이면 입력 대기("키를 누르세요..."), 기본값 줄이면 재확인, 뒤로 줄이면 뒤로
  * - 입력 대기 중: 누른 키를 배정. ESC는 취소. 대전 키 16개 중 다른 명령이 쓰는 키면 거부하고 계속 대기(빨간 메시지).
  *   1인 게임 키와는 비교하지 않는다. Enter로 입력 대기를 시작했다면 Enter를 뗄 때까지 Enter 반복은 무시한다
@@ -53,8 +57,6 @@ import tetris.settings.WindowSize;
 class JavaFxBattleKeySettingsViewTest {
 
     // AI-assisted code start
-    private static final String SELECTED_MARKER = "▶ ";
-    private static final String UNSELECTED_MARKER = "   ";
     private static final String WAITING_KEY_TEXT = "키를 누르세요...";
     private static final String RESET_ROW_TEXT = "대전 키 기본값으로 되돌리기";
     private static final String RESET_CONFIRMATION_TEXT = "대전 키 기본값으로 되돌리기: 정말 되돌리려면 Y, 취소는 ESC";
@@ -103,13 +105,13 @@ class JavaFxBattleKeySettingsViewTest {
             List<String> firstKeys = List.of("F", "H", "T", "G", "S", "D", "A");
             List<String> secondKeys = List.of("LEFT", "RIGHT", "UP", "DOWN", "PERIOD", "SLASH", "COMMA");
             for (int index = 0; index < PLAYER_ORDER.size(); index++) {
-                expected.add("1P " + COMMAND_NAMES.get(index) + ": " + firstKeys.get(index));
+                expected.add(COMMAND_NAMES.get(index) + ": " + KeyNames.display(firstKeys.get(index)));
             }
             for (int index = 0; index < PLAYER_ORDER.size(); index++) {
-                expected.add("2P " + COMMAND_NAMES.get(index) + ": " + secondKeys.get(index));
+                expected.add(COMMAND_NAMES.get(index) + ": " + KeyNames.display(secondKeys.get(index)));
             }
-            expected.add("공용 일시정지: P");
-            expected.add("공용 경기 중단: ESCAPE");
+            expected.add("일시정지: P");
+            expected.add("경기 중단: ESC");
             expected.add(RESET_ROW_TEXT);
             expected.add(BACK_ROW_TEXT);
             assertEquals(expected, texts);
@@ -125,7 +127,7 @@ class JavaFxBattleKeySettingsViewTest {
             Fixture fixture = new Fixture(settingsWithFirstPlayerKey(GameCommand.MOVE_LEFT, "Q"));
 
             // then
-            assertEquals("1P 왼쪽 이동: Q", fixture.rowText("battle-key-first-MOVE_LEFT"));
+            assertEquals("왼쪽 이동: Q", fixture.rowText("battle-key-first-MOVE_LEFT"));
         });
     }
 
@@ -146,19 +148,40 @@ class JavaFxBattleKeySettingsViewTest {
     }
 
     @Test
-    void moveSelectionThroughEveryRowInOrder() throws Exception {
+    void moveDownThroughFirstPlayerColumnThenResetAndBack() throws Exception {
         runOnFxThread(() -> {
             // given
             Fixture fixture = new Fixture(GameSettings.defaults());
+            List<String> expected = new ArrayList<>(ROW_IDS.subList(1, SECOND_PLAYER_FIRST_ROW));
+            expected.add("battle-key-shared-" + GameCommand.PAUSE.name());
+            expected.add("battle-key-reset");
+            expected.add("battle-key-back");
+            expected.add(ROW_IDS.get(0));
 
-            for (int row = 1; row < ROW_IDS.size(); row++) {
+            for (String id : expected) {
                 // when
                 fixture.press(KeyCode.DOWN);
 
                 // then
-                assertTrue(fixture.isSelected(ROW_IDS.get(row)), ROW_IDS.get(row));
-                assertFalse(fixture.isSelected(ROW_IDS.get(row - 1)), ROW_IDS.get(row - 1));
+                assertTrue(fixture.isSelected(id), id);
             }
+        });
+    }
+
+    @Test
+    void moveBetweenPlayerColumnsWithLeftAndRight() throws Exception {
+        runOnFxThread(() -> {
+            // given: 1P 세 번째 줄
+            Fixture fixture = new Fixture(GameSettings.defaults());
+            fixture.press(KeyCode.DOWN);
+            fixture.press(KeyCode.DOWN);
+
+            // when / then: 2P 칸의 같은 명령으로 갔다가 돌아온다
+            fixture.press(KeyCode.RIGHT);
+            assertTrue(fixture.isSelected(ROW_IDS.get(SECOND_PLAYER_FIRST_ROW + 2)));
+            fixture.press(KeyCode.LEFT);
+            assertTrue(fixture.isSelected(ROW_IDS.get(2)));
+            assertTrue(fixture.changes.isEmpty());
         });
     }
 
@@ -194,7 +217,7 @@ class JavaFxBattleKeySettingsViewTest {
             fixture.press(KeyCode.ENTER);
 
             // then
-            assertEquals("1P 왼쪽 이동: " + WAITING_KEY_TEXT, fixture.rowText("battle-key-first-MOVE_LEFT"));
+            assertEquals("왼쪽 이동: " + WAITING_KEY_TEXT, fixture.rowText("battle-key-first-MOVE_LEFT"));
             assertTrue(fixture.changes.isEmpty());
         });
     }
@@ -218,7 +241,7 @@ class JavaFxBattleKeySettingsViewTest {
             assertTrue(changed.isColorBlindMode());
             assertEquals(Difficulty.HARD, changed.getDifficulty());
             assertEquals("V", changed.getKeyBindings().get(GameCommand.HOLD));
-            assertEquals("1P 왼쪽 이동: Q", fixture.rowText("battle-key-first-MOVE_LEFT"));
+            assertEquals("왼쪽 이동: Q", fixture.rowText("battle-key-first-MOVE_LEFT"));
         });
     }
 
@@ -236,7 +259,7 @@ class JavaFxBattleKeySettingsViewTest {
             // then
             assertEquals("SHIFT",
                     fixture.lastChange().getBattleKeyBindings().getSecondPlayerKeys().get(GameCommand.HOLD));
-            assertEquals("2P 홀드: SHIFT", fixture.rowText("battle-key-second-HOLD"));
+            assertEquals("홀드: Shift", fixture.rowText("battle-key-second-HOLD"));
         });
     }
 
@@ -270,7 +293,7 @@ class JavaFxBattleKeySettingsViewTest {
             // then: 바꾸지 않고, 누가 쓰는지 알려 주고, 계속 기다린다
             assertTrue(fixture.changes.isEmpty());
             assertTrue(fixture.message().contains("2P 왼쪽 이동"), fixture.message());
-            assertEquals("1P 왼쪽 이동: " + WAITING_KEY_TEXT, fixture.rowText("battle-key-first-MOVE_LEFT"));
+            assertEquals("왼쪽 이동: " + WAITING_KEY_TEXT, fixture.rowText("battle-key-first-MOVE_LEFT"));
 
             // when: 다른 키를 누르면
             fixture.press(KeyCode.Q);
@@ -344,7 +367,7 @@ class JavaFxBattleKeySettingsViewTest {
             // then: 충돌도, 변경 알림도 없고 입력 대기가 끝난다
             assertTrue(fixture.changes.isEmpty());
             assertEquals("", fixture.message());
-            assertEquals("1P 왼쪽 이동: F", fixture.rowText("battle-key-first-MOVE_LEFT"));
+            assertEquals("왼쪽 이동: F", fixture.rowText("battle-key-first-MOVE_LEFT"));
         });
     }
 
@@ -361,7 +384,7 @@ class JavaFxBattleKeySettingsViewTest {
             // then: 취소만 하고 뒤로 가지 않는다
             assertTrue(fixture.changes.isEmpty());
             assertEquals(0, fixture.backCount.get());
-            assertEquals("1P 왼쪽 이동: F", fixture.rowText("battle-key-first-MOVE_LEFT"));
+            assertEquals("왼쪽 이동: F", fixture.rowText("battle-key-first-MOVE_LEFT"));
         });
     }
 
@@ -377,7 +400,7 @@ class JavaFxBattleKeySettingsViewTest {
 
             // then: Enter를 키로 배정하지 않고 계속 기다린다
             assertTrue(fixture.changes.isEmpty());
-            assertEquals("1P 왼쪽 이동: " + WAITING_KEY_TEXT, fixture.rowText("battle-key-first-MOVE_LEFT"));
+            assertEquals("왼쪽 이동: " + WAITING_KEY_TEXT, fixture.rowText("battle-key-first-MOVE_LEFT"));
         });
     }
 
@@ -411,7 +434,7 @@ class JavaFxBattleKeySettingsViewTest {
             fixture.press(KeyCode.ENTER);
 
             // then
-            assertEquals(RESET_CONFIRMATION_TEXT, fixture.rowText("battle-key-reset"));
+            assertEquals(RESET_CONFIRMATION_TEXT, fixture.message());
             assertTrue(fixture.changes.isEmpty());
         });
     }
@@ -440,7 +463,7 @@ class JavaFxBattleKeySettingsViewTest {
             assertEquals(WindowSize.SMALL, changed.getWindowSize());
             assertTrue(changed.isColorBlindMode());
             assertEquals(Difficulty.EASY, changed.getDifficulty());
-            assertEquals("1P 왼쪽 이동: F", fixture.rowText("battle-key-first-MOVE_LEFT"));
+            assertEquals("왼쪽 이동: F", fixture.rowText("battle-key-first-MOVE_LEFT"));
             assertEquals(RESET_MESSAGE, fixture.message());
             assertEquals(RESET_ROW_TEXT, fixture.rowText("battle-key-reset"));
         });
@@ -532,26 +555,25 @@ class JavaFxBattleKeySettingsViewTest {
             return changes.get(changes.size() - 1);
         }
 
-        private Labeled row(String id) {
+        private Node row(String id) {
             Node node = view.getScene().lookup("#" + id);
             assertNotNull(node, "#" + id);
-            return (Labeled) node;
+            return node;
         }
 
-        // 선택 표시를 뗀 줄 글자
+        // "이름: 키" (값이 없으면 이름만, 뒤로 줄은 버튼 글자)
         private String rowText(String id) {
-            String text = row(id).getText();
-            if (text.startsWith(SELECTED_MARKER)) {
-                return text.substring(SELECTED_MARKER.length());
+            Node node = row(id);
+            if (node instanceof Labeled labeled) {
+                return labeled.getText();
             }
-            if (text.startsWith(UNSELECTED_MARKER)) {
-                return text.substring(UNSELECTED_MARKER.length());
-            }
-            return text;
+            SettingsRow settingsRow = (SettingsRow) node;
+            String value = settingsRow.getValueText();
+            return value.isEmpty() ? settingsRow.getName() : settingsRow.getName() + ": " + value;
         }
 
         private boolean isSelected(String id) {
-            return row(id).getText().startsWith(SELECTED_MARKER);
+            return row(id).getStyleClass().contains(SettingsRow.SELECTED_STYLE_CLASS);
         }
 
         private String message() {
@@ -560,10 +582,26 @@ class JavaFxBattleKeySettingsViewTest {
             return ((Label) node).getText();
         }
 
+        // 처음 위치(1P 왼쪽 이동)에서 목표 줄까지 방향키로 간다 (칸 배치는 위 설명 참고)
         private void moveTo(int row) {
-            for (int index = 0; index < row; index++) {
-                press(KeyCode.DOWN);
+            if (row == BACK_ROW) {
+                press(KeyCode.UP);
+            } else if (row == RESET_ROW) {
+                press(KeyCode.UP);
+                press(KeyCode.UP);
+            } else {
+                int count = PLAYER_ORDER.size();
+                boolean second = row >= SECOND_PLAYER_FIRST_ROW && row < SHARED_FIRST_ROW
+                        || row == SHARED_FIRST_ROW + 1;
+                int height = row >= SHARED_FIRST_ROW ? count : row % count;
+                if (second) {
+                    press(KeyCode.RIGHT);
+                }
+                for (int index = 0; index < height; index++) {
+                    press(KeyCode.DOWN);
+                }
             }
+            assertTrue(isSelected(ROW_IDS.get(row)), "줄 " + ROW_IDS.get(row) + "로 가지 못함");
         }
 
         private void press(KeyCode keyCode) {
