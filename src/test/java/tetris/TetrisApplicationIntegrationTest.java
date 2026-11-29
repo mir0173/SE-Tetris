@@ -187,6 +187,26 @@ class TetrisApplicationIntegrationTest {
         assertTrue(entries.get(0).getScore() > 0);
     }
 
+    // 뿌요는 색이 무작위라 연쇄가 터질 수 있고, 연쇄가 터지는 동안은 입력을 받지 않는다.
+    // 그래서 한꺼번에 누르지 않고 20ms마다 하드 드롭을 눌러, 이름 입력 카드가 뜨면 이름을 넣는다 (최대 약 15초)
+    private void hardDropUntilNameEntry(String name, CompletableFuture<Void> done, int attempt) {
+        try {
+            if (stage.getScene().lookup("#" + NameEntryPanel.FIELD_ID) != null) {
+                enterNameWhenPanelAppears(name, done, 0);
+                return;
+            }
+            if (attempt >= 750) {
+                throw new AssertionError("뿌요 게임 오버가 되지 않음");
+            }
+            pressKey(KeyCode.SPACE);
+            PauseTransition wait = new PauseTransition(Duration.millis(20));
+            wait.setOnFinished(event -> hardDropUntilNameEntry(name, done, attempt + 1));
+            wait.play();
+        } catch (Throwable exception) {
+            done.completeExceptionally(exception);
+        }
+    }
+
     // 게임 오버 처리 뒤 이름 입력 카드가 뜨면 이름을 넣고 Enter를 누른다 (뜰 때까지 50ms씩, 최대 5초 기다림)
     private void enterNameWhenPanelAppears(String name, CompletableFuture<Void> done, int attempt) {
         try {
@@ -249,14 +269,11 @@ class TetrisApplicationIntegrationTest {
 
         onFx(() -> {
             clickButton("뿌요 모드 시작");
-            for (int index = 0; index < 200; index++) {
-                pressKey(KeyCode.SPACE);
-            }
-            enterNameWhenPanelAppears("PUYO tester", nameEntered, 0);
+            hardDropUntilNameEntry("PUYO tester", nameEntered, 0);
             return null;
         });
 
-        nameEntered.get(10, TimeUnit.SECONDS);
+        nameEntered.get(20, TimeUnit.SECONDS);
         onFx(() -> {
             assertTrue(hasLabel("PUYO tester"));
             assertTrue(hasLabel("★"));

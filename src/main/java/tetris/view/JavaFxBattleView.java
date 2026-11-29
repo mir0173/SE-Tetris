@@ -19,6 +19,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.FontWeight;
 import tetris.battle.MatchResult;
@@ -38,6 +39,13 @@ public final class JavaFxBattleView {
     private static final double PLAYER_GAP = 40; // 1P 정보 칸과 2P 보드 사이 간격
     private static final double PLAYER_NAME_FONT_SIZE = 28;
     private static final double PLAYER_NAME_SPACING = 0;
+    // AI-assisted code start (redesign)
+    private static final double TIME_FONT_SIZE = 15;
+    private static final double RESULT_TITLE_FONT_SIZE = 30;
+    private static final double RESULT_TEXT_FONT_SIZE = 14;
+    static final String FIRST_NAME_STYLE_CLASS = "player-name-first";
+    static final String SECOND_NAME_STYLE_CLASS = "player-name-second";
+    // AI-assisted code end
 
     private final PlayerPanel firstPanel;
     private final PlayerPanel secondPanel;
@@ -45,6 +53,8 @@ public final class JavaFxBattleView {
     private final Runnable onReturnToMenu;
     private final Label resultLabel = new Label();
     private final Label timeLeft = new Label();
+    private final Label resultTitle = new Label(); // AI-assisted (redesign) 결과 카드 제목 (1P WIN 등)
+    private final StackPane resultOverlay; // AI-assisted (redesign) 결과가 나오면 보드 위에 덮는 카드
     private final Button back = new Button("메뉴로");
     private final Button rematch = new Button("다시 하기");
     private final Button exit = new Button("게임 종료");
@@ -92,18 +102,38 @@ public final class JavaFxBattleView {
         VBox firstColumn = createPlayerColumn("1P", "battle-first-name", firstPanel, scale);
         VBox secondColumn = createPlayerColumn("2P", "battle-second-name", secondPanel, scale);
 
-        HBox status = new HBox(SPACING * scale, timeLeft, resultLabel); // 남은 시간과 결과를 한 줄에
+        // AI-assisted code start (redesign)
+        // 위쪽 가운데: 남은 시간 칸 (시간제한 모드에서만 보임, 자리는 늘 남겨 둔다)
+        timeLeft.getStyleClass().add("battle-pill");
+        timeLeft.setFont(Theme.monoFont(FontWeight.BOLD, TIME_FONT_SIZE * scale));
+        HBox status = new HBox(timeLeft);
         status.setAlignment(Pos.CENTER);
         HBox boards = new HBox(PLAYER_GAP * scale, firstColumn, secondColumn);
         boards.setAlignment(Pos.CENTER);
-        HBox buttons = new HBox(SPACING * scale, rematch, back, exit);
-        buttons.setAlignment(Pos.CENTER);
-        VBox root = new VBox(SPACING * scale, status, boards, buttons);
+        VBox root = new VBox(SPACING * scale, status, boards);
         root.setAlignment(Pos.TOP_CENTER);
         root.setPadding(new Insets(PADDING * scale));
 
+        // 결과 카드: 제목(1P WIN / 2P WIN / DRAW) + 결과 글자 + 버튼 3개. 결과가 나오기 전에는 숨김
+        resultTitle.setId("battle-result-title");
+        resultTitle.setFont(Theme.monoFont(FontWeight.BOLD, RESULT_TITLE_FONT_SIZE * scale));
+        resultLabel.setFont(Theme.uiFont(RESULT_TEXT_FONT_SIZE * scale));
+        HBox buttons = new HBox(SPACING * scale, rematch, back, exit);
+        buttons.setAlignment(Pos.CENTER);
+        VBox card = new VBox(SPACING * scale, resultTitle, resultLabel, buttons);
+        card.getStyleClass().add("result-card");
+        card.setAlignment(Pos.CENTER);
+        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        Region shade = new Region();
+        shade.getStyleClass().add("pause-shade");
+        resultOverlay = new StackPane(shade, card);
+        resultOverlay.setId("battle-result-overlay");
+        resultOverlay.setVisible(false);
+        StackPane body = new StackPane(root, resultOverlay);
+
         showMatchKeyHints();
-        BorderPane frame = new BorderPane(root);
+        BorderPane frame = new BorderPane(body);
+        // AI-assisted code end
         frame.setBottom(keyHints);
 
         // 창 크기는 정하지 않는다. stage.sizeToScene()이 내용 크기에 맞춘다
@@ -139,6 +169,20 @@ public final class JavaFxBattleView {
         };
         resultLabel.setText(String.format("%s · %s (1P %d : 2P %d)",
                 outcome, reason, result.firstScore(), result.secondScore()));
+        // AI-assisted code start (redesign) 카드 제목과 승자 색
+        resultTitle.setText(switch (result.winner()) {
+            case PLAYER_ONE -> "1P WIN";
+            case PLAYER_TWO -> "2P WIN";
+            case DRAW -> "DRAW";
+        });
+        resultTitle.getStyleClass().removeAll(FIRST_NAME_STYLE_CLASS, SECOND_NAME_STYLE_CLASS);
+        switch (result.winner()) {
+            case PLAYER_ONE -> resultTitle.getStyleClass().add(FIRST_NAME_STYLE_CLASS);
+            case PLAYER_TWO -> resultTitle.getStyleClass().add(SECOND_NAME_STYLE_CLASS);
+            case DRAW -> { }
+        }
+        resultOverlay.setVisible(true);
+        // AI-assisted code end
 
         finished = true;
         rematch.setVisible(true);
@@ -228,6 +272,7 @@ public final class JavaFxBattleView {
     private VBox createPlayerColumn(String text, String id, PlayerPanel playerPanel, double scale) {
         Label name = new Label(text);
         name.setId(id);
+        name.getStyleClass().add("1P".equals(text) ? FIRST_NAME_STYLE_CLASS : SECOND_NAME_STYLE_CLASS); // AI-assisted (redesign)
         name.setFont(Theme.monoFont(FontWeight.BOLD, PLAYER_NAME_FONT_SIZE * scale));
         name.setAlignment(Pos.CENTER);
 

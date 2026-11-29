@@ -83,6 +83,24 @@ class JavaFxBattleSetupViewTest {
         });
     }
 
+    // AI-assisted code start (redesign)
+    @Test
+    void showBattleKeysAsKeycaps() throws Exception {
+        runOnFxThread(() -> {
+            // given / when: 기본 대전 키 (1P F/H, 2P ←/→ 등)
+            Fixture fixture = new Fixture(GameSettings.defaults());
+
+            // then: 대전 키 표의 키는 키캡 모양이고 화면용 글자로 보인다
+            List<String> keycaps = new ArrayList<>();
+            for (Node node : fixture.view.getScene().lookup("#battle-key-guide")
+                    .lookupAll("." + SettingsRow.KEYCAP_STYLE_CLASS)) {
+                keycaps.add(((Label) node).getText());
+            }
+            assertTrue(keycaps.containsAll(List.of("F", "H", "←", "→", "↑", "↓", ".", "/", ",")), keycaps.toString());
+        });
+    }
+    // AI-assisted code end
+
     @Test
     void offerEveryModeAndDifficulty() throws Exception {
         runOnFxThread(() -> {
