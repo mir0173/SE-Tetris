@@ -152,6 +152,83 @@ class JavaFxGameViewTest {
         });
     }
 
+    // AI-assisted code start (redesign) 연출: 줄 삭제 흔들림, 점수 팝업 (효과 줄이기면 없음)
+    @Test
+    void shakeBoardWhenLinesStartClearing() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            assertFalse(view.isBoardShaking());
+
+            // when: 줄이 꽉 차서 삭제 연출이 시작된다
+            view.render(effectSnapshot(100L, GameStatus.CLEARING));
+
+            // then
+            assertTrue(view.isBoardShaking());
+        });
+    }
+
+    @Test
+    void popUpPointsGainedByLineClear() throws Exception {
+        runOnFxThread(() -> {
+            // given: 줄 삭제 연출 중 (점수 100)
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(effectSnapshot(100L, GameStatus.CLEARING));
+
+            // when: 삭제가 끝나 점수가 400이 된다
+            view.render(effectSnapshot(400L, GameStatus.PLAYING));
+
+            // then: 얻은 점수를 보드 위에 잠깐 띄운다
+            Label popup = (Label) view.getContent().lookup("#score-popup");
+            assertTrue(popup.isVisible());
+            assertEquals("+300", popup.getText());
+        });
+    }
+
+    @Test
+    void skipShakeAndPopupWhenEffectsAreReduced() throws Exception {
+        runOnFxThread(() -> {
+            // given: 설정의 효과 줄이기
+            JavaFxGameView view = JavaFxGameView.createEmbedded(new GameSettings(WindowSize.MEDIUM,
+                    GameSettings.getDefaultKeyBindings(), false, Difficulty.NORMAL,
+                    tetris.settings.BattleKeyBindings.defaults(), true));
+
+            // when
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(effectSnapshot(100L, GameStatus.CLEARING));
+            view.render(effectSnapshot(400L, GameStatus.PLAYING));
+
+            // then: 점수 칸은 그대로 바뀌지만 연출은 없다
+            assertFalse(view.isBoardShaking());
+            assertFalse(view.getContent().lookup("#score-popup").isVisible());
+        });
+    }
+
+    @Test
+    void notPopUpForDropPointsWithoutLineClear() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+
+            // when: 줄 삭제 없이 낙하 점수만 오른다
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(effectSnapshot(120L, GameStatus.PLAYING));
+
+            // then
+            assertFalse(view.getContent().lookup("#score-popup").isVisible());
+            assertFalse(view.isBoardShaking());
+        });
+    }
+
+    private static GameSnapshot effectSnapshot(long score, GameStatus status) {
+        List<Integer> clearing = status == GameStatus.CLEARING ? List.of(BOARD_ROWS - 1) : List.of();
+        return new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.I), null, score, status,
+                1_000L, null, null, clearing, Map.of(), List.of());
+    }
+    // AI-assisted code end
+
     // AI-assisted code start (redesign) 게임 오버 이름 입력 카드
     @Test
     void showNameEntryCardOverGameWindow() throws Exception {

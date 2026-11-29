@@ -4,6 +4,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import javafx.animation.Animation;
+import javafx.animation.FadeTransition;
+import javafx.animation.ParallelTransition;
+import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -22,6 +26,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 import tetris.model.Board;
 import tetris.model.GameCommand;
 import tetris.model.GameSnapshot;
@@ -59,6 +64,12 @@ public class JavaFxGameView implements GameView {
     private static final double NOTE_FONT_SIZE = 11;
     private static final double PAUSE_FONT_SIZE = 15;
     private static final double PAUSE_BLUR_RADIUS = 4;
+    private static final double SHAKE_DISTANCE = 4; // 줄 삭제 때 보드 흔들림 (화면 배율을 곱함)
+    private static final double SHAKE_STEP_MILLIS = 40;
+    private static final int SHAKE_CYCLE_COUNT = 4;
+    private static final double POPUP_MILLIS = 700; // 얻은 점수 팝업이 떠올라 사라지는 시간
+    private static final double POPUP_RISE = 36;
+    private static final double POPUP_FONT_SIZE = 26;
     private static final double PREVIEW_CELL_RATIO = 0.6;
     private static final int SPAWN_ROTATION = 0;
     private static final int GARBAGE_PREVIEW_ROWS = 10; // 넘어온 줄은 최대 10줄까지 대기한다
@@ -84,12 +95,18 @@ public class JavaFxGameView implements GameView {
     private final Label pauseLabel = new Label();
     private final Label garbageCountLabel = new Label("넘어온 줄: 0"); // AI-assisted (T17)
     private final Region pauseShade = new Region(); // AI-assisted (redesign) 일시정지 때 보드를 덮는 반투명 종이
+    private final Label scorePopup = new Label(); // AI-assisted (redesign) 줄 삭제로 얻은 점수 "+N"
+    private final boolean effectsEnabled; // AI-assisted (redesign) 설정의 효과 줄이기가 꺼져 있으면 true
     private final KeyHintBar keyHints = new KeyHintBar(); // AI-assisted (redesign) 1인 게임 화면 아래 키 안내
 
     private VBox holdPanel;
     private VBox chainPanel;
     private Consumer<GameCommand> commandHandler;
     private boolean pauseKeyHeld;
+    private TranslateTransition boardShake; // AI-assisted (redesign)
+    private ParallelTransition popupAnimation; // AI-assisted (redesign)
+    private GameStatus lastStatus; // AI-assisted (redesign) 바로 전 그림의 상태 (줄 삭제 시작·끝을 알아내려고)
+    private long scoreBeforeClear; // AI-assisted (redesign)
     private boolean puyoKeysApplied;
     private Parent content;
     private Label keyHelpLabel;
@@ -104,6 +121,7 @@ public class JavaFxGameView implements GameView {
         this.keyBindings = Map.copyOf(settings.getKeyBindings());
         this.scale = settings.getWindowSize().getScale();
         this.renderer = new BlockRenderer(settings.isColorBlindMode());
+        this.effectsEnabled = !settings.isReducedEffects(); // AI-assisted (redesign)
         this.nextCanvas = new Canvas(PREVIEW_WIDTH * scale, PREVIEW_HEIGHT * scale);
         this.holdCanvas = new Canvas(PREVIEW_WIDTH * scale, PREVIEW_HEIGHT * scale);
         this.garbageCanvas = new Canvas(GARBAGE_PREVIEW_SIZE * scale, GARBAGE_PREVIEW_SIZE * scale); // AI-assisted
@@ -158,8 +176,64 @@ public class JavaFxGameView implements GameView {
         boolean paused = snapshot.getStatus() == GameStatus.PAUSED;
         pauseLabel.setVisible(paused);
         boardCanvas.setEffect(paused ? new GaussianBlur(PAUSE_BLUR_RADIUS * scale) : null);
+        playLineClearEffects(snapshot);
         // AI-assisted code end
     }
+
+    // AI-assisted code start (redesign)
+    /** 줄 삭제 연출이 지금 보드를 흔들고 있는지 (테스트용) */
+    boolean isBoardShaking() {
+        return boardShake != null && boardShake.getStatus() == Animation.Status.RUNNING;
+    }
+
+    /**
+     * 줄 삭제가 시작되면 보드를 짧게 흔들고, 삭제가 끝나 점수가 오르면 얻은 점수를 보드 위에 띄운다.
+     * 그림만 바꾸며 게임 진행(시간·점수)에는 영향이 없다. 효과 줄이기를 켜면 하지 않는다.
+     */
+    private void playLineClearEffects(GameSnapshot snapshot) {
+        GameStatus status = snapshot.getStatus();
+        boolean clearStarted = status == GameStatus.CLEARING && lastStatus != GameStatus.CLEARING;
+        boolean clearFinished = lastStatus == GameStatus.CLEARING && status != GameStatus.CLEARING;
+        if (clearStarted) {
+            scoreBeforeClear = snapshot.getScore();
+        }
+        lastStatus = status;
+        if (!effectsEnabled) {
+            return;
+        }
+        if (clearStarted) {
+            boardShake.playFromStart();
+        }
+        if (clearFinished && snapshot.getScore() > scoreBeforeClear) {
+            scorePopup.setText("+" + (snapshot.getScore() - scoreBeforeClear));
+            scorePopup.setVisible(true);
+            popupAnimation.playFromStart();
+        }
+    }
+
+    private void createLineClearEffects(Node board) {
+        boardShake = new TranslateTransition(Duration.millis(SHAKE_STEP_MILLIS), board);
+        boardShake.setFromX(-SHAKE_DISTANCE * scale);
+        boardShake.setToX(SHAKE_DISTANCE * scale);
+        boardShake.setAutoReverse(true);
+        boardShake.setCycleCount(SHAKE_CYCLE_COUNT);
+        boardShake.setOnFinished(event -> board.setTranslateX(0));
+
+        scorePopup.setId("score-popup");
+        scorePopup.getStyleClass().add("score-popup");
+        scorePopup.setFont(Theme.monoFont(FontWeight.BOLD, POPUP_FONT_SIZE * scale));
+        scorePopup.setMouseTransparent(true);
+        scorePopup.setVisible(false);
+        TranslateTransition rise = new TranslateTransition(Duration.millis(POPUP_MILLIS), scorePopup);
+        rise.setFromY(0);
+        rise.setToY(-POPUP_RISE * scale);
+        FadeTransition fade = new FadeTransition(Duration.millis(POPUP_MILLIS), scorePopup);
+        fade.setFromValue(1);
+        fade.setToValue(0);
+        popupAnimation = new ParallelTransition(rise, fade);
+        popupAnimation.setOnFinished(event -> scorePopup.setVisible(false));
+    }
+    // AI-assisted code end
 
     private void renderPuyoSidebar(PuyoDisplay puyo) {
         holdPanel.setVisible(false);
@@ -276,9 +350,10 @@ public class JavaFxGameView implements GameView {
         pauseShade.visibleProperty().bind(pauseLabel.visibleProperty());
         pauseShade.setMouseTransparent(true);
 
-        StackPane boardArea = new StackPane(boardCanvas, pauseShade, pauseLabel);
+        StackPane boardArea = new StackPane(boardCanvas, pauseShade, pauseLabel, scorePopup);
         boardArea.getStyleClass().add("board-frame");
         boardArea.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        createLineClearEffects(boardArea); // AI-assisted (redesign)
 
         VBox sidebar = new VBox(
                 SIDEBAR_SPACING * scale,
