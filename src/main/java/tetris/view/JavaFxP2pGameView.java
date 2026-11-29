@@ -12,6 +12,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
 import tetris.battle.MatchResult;
 import tetris.model.GameSnapshot;
 import tetris.model.GameCommand;
@@ -55,9 +57,17 @@ public final class JavaFxP2pGameView {
             label.visibleProperty().bind(label.textProperty().isNotEmpty());
             label.managedProperty().bind(label.visibleProperty());
         }
+        // AI-assisted code start (redesign) 이름 색(나 파랑, 상대 빨강), 남은 시간·연결 상태는 알약 칸, 결과는 굵게.
+        // 작은 창에서 보드가 잘리지 않도록 글자 크기는 키우지 않는다
         HBox boards = new HBox(SPACING,
-                new VBox(SPACING, new Label("나"), localView.getContent()),
-                new VBox(SPACING, new Label("상대"), remoteView.getContent()));
+                new VBox(SPACING, createName("나", JavaFxBattleView.FIRST_NAME_STYLE_CLASS), localView.getContent()),
+                new VBox(SPACING, createName("상대", JavaFxBattleView.SECOND_NAME_STYLE_CLASS),
+                        remoteView.getContent()));
+        timeLeft.getStyleClass().add("battle-pill");
+        health.getStyleClass().add("battle-pill");
+        resultLabel.getStyleClass().add("p2p-result");
+        resultLabel.setFont(Theme.uiFont(FontWeight.BOLD, Font.getDefault().getSize()));
+        // AI-assisted code end
         ScrollPane scroll = new ScrollPane(boards);
         scroll.setPannable(false);
         scroll.setFocusTraversable(false);
@@ -74,6 +84,15 @@ public final class JavaFxP2pGameView {
                 680 * settings.getWindowSize().getScale());
         Theme.apply(scene); // AI-assisted (redesign)
     }
+
+    // AI-assisted code start (redesign)
+    private static Label createName(String text, String styleClass) {
+        Label name = new Label(text);
+        name.getStyleClass().add(styleClass);
+        name.setFont(Theme.uiFont(FontWeight.BOLD, Font.getDefault().getSize()));
+        return name;
+    }
+    // AI-assisted code end
 
     public GameView getLocalView() { return localView; }
     public Scene getScene() { return scene; }

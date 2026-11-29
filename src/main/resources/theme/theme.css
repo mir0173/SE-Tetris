@@ -393,6 +393,10 @@
     -fx-text-fill: #14243d;
 }
 
+.p2p-result {
+    -fx-text-fill: #1f5fd6;
+}
+
 .result-card {
     -fx-padding: 18 26 20 22;
     /* 오른쪽 아래로 4px 어긋난 먹 그림자 (일시정지 카드와 같은 모양) */
