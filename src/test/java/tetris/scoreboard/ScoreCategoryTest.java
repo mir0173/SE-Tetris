@@ -1,8 +1,10 @@
 package tetris.scoreboard;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.List;
@@ -16,10 +18,10 @@ import tetris.model.GameMode;
 class ScoreCategoryTest {
 
     // AI-assisted code start
-    private static final int CATEGORY_COUNT = 6;
+    private static final int CATEGORY_COUNT = 7; // 일반 3 + 아이템 3 + 뿌요 1 (redesign: 뿌요 추가)
 
     @Test
-    void provideSixCategories() {
+    void provideSevenCategories() {
         // given
 
         // when
@@ -35,28 +37,29 @@ class ScoreCategoryTest {
         Set<ScoreCategory> expected = new HashSet<>();
         for (GameMode mode : GameMode.values()) {
             for (Difficulty difficulty : Difficulty.values()) {
-                expected.add(new ScoreCategory(mode, difficulty));
+                expected.add(new ScoreCategory(mode, difficulty)); // 뿌요는 난이도가 달라도 같은 조합 하나
             }
         }
 
         // when
         List<ScoreCategory> categories = ScoreCategory.getAllCategories();
 
-        // then: 6개가 서로 겹치지 않고 모든 조합을 담는다
+        // then: 7개가 서로 겹치지 않고 모든 조합을 담는다
         assertEquals(expected, new HashSet<>(categories));
         assertEquals(CATEGORY_COUNT, new HashSet<>(categories).size());
     }
 
     @Test
-    void keepNormalModeFirstThenItemModeInDifficultyOrder() {
-        // given: 일반 EASY → NORMAL → HARD, 아이템 EASY → NORMAL → HARD 순서가 조합 순서(저장 순서)다
+    void keepNormalModeFirstThenItemModeInDifficultyOrderThenPuyo() {
+        // given: 일반 EASY → NORMAL → HARD, 아이템 EASY → NORMAL → HARD, 뿌요 순서가 조합 순서(저장 순서)다
         List<ScoreCategory> expected = List.of(
                 new ScoreCategory(GameMode.NORMAL, Difficulty.EASY),
                 new ScoreCategory(GameMode.NORMAL, Difficulty.NORMAL),
                 new ScoreCategory(GameMode.NORMAL, Difficulty.HARD),
                 new ScoreCategory(GameMode.ITEM, Difficulty.EASY),
                 new ScoreCategory(GameMode.ITEM, Difficulty.NORMAL),
-                new ScoreCategory(GameMode.ITEM, Difficulty.HARD));
+                new ScoreCategory(GameMode.ITEM, Difficulty.HARD),
+                new ScoreCategory(GameMode.PUYO, ScoreCategory.PUYO_DIFFICULTY));
 
         // when
         List<ScoreCategory> categories = ScoreCategory.getAllCategories();
@@ -101,13 +104,13 @@ class ScoreCategoryTest {
 
     @Test
     void wrapToFirstModeWhenMovingModeForwardFromLast() {
-        // given: 마지막 모드(아이템)
-        ScoreCategory category = new ScoreCategory(GameMode.ITEM, Difficulty.NORMAL);
+        // given: 마지막 모드(뿌요)
+        ScoreCategory category = new ScoreCategory(GameMode.PUYO, ScoreCategory.PUYO_DIFFICULTY);
 
         // when
         ScoreCategory moved = category.moveMode(1);
 
-        // then: 아이템에서 오른쪽으로 가면 일반
+        // then: 뿌요에서 오른쪽으로 가면 일반
         assertEquals(new ScoreCategory(GameMode.NORMAL, Difficulty.NORMAL), moved);
     }
 
@@ -119,8 +122,8 @@ class ScoreCategoryTest {
         // when
         ScoreCategory moved = category.moveMode(-1);
 
-        // then: 일반에서 왼쪽으로 가면 아이템
-        assertEquals(new ScoreCategory(GameMode.ITEM, Difficulty.NORMAL), moved);
+        // then: 일반에서 왼쪽으로 가면 뿌요
+        assertEquals(new ScoreCategory(GameMode.PUYO, ScoreCategory.PUYO_DIFFICULTY), moved);
     }
 
     @Test
@@ -164,6 +167,11 @@ class ScoreCategoryTest {
     @Test
     void keepOtherAxisForEveryCategory() {
         for (ScoreCategory category : ScoreCategory.getAllCategories()) {
+            // 뿌요가 끼면 난이도가 하나로 맞춰지므로 아래 뿌요 테스트에서 따로 본다
+            if (!category.hasDifficulty() || !category.moveMode(1).hasDifficulty()) {
+                continue;
+            }
+
             // given & when
             ScoreCategory modeMoved = category.moveMode(1);
             ScoreCategory difficultyMoved = category.moveDifficulty(1);
@@ -234,6 +242,11 @@ class ScoreCategoryTest {
     @Test
     void moveBackAndForthReturnsToOriginalCategoryOnEachAxis() {
         for (ScoreCategory category : ScoreCategory.getAllCategories()) {
+            // 뿌요를 지나가면 난이도가 하나로 맞춰지므로 뿌요 테스트에서 따로 본다
+            if (!category.hasDifficulty() || !category.moveMode(1).hasDifficulty()) {
+                continue;
+            }
+
             // given & when
             ScoreCategory modeRoundTrip = category.moveMode(1).moveMode(-1);
             ScoreCategory difficultyRoundTrip = category.moveDifficulty(1).moveDifficulty(-1);
@@ -256,6 +269,45 @@ class ScoreCategoryTest {
         // then: 결과가 같다
         assertEquals(new ScoreCategory(GameMode.ITEM, Difficulty.NORMAL), modeFirst);
         assertEquals(modeFirst, difficultyFirst);
+    }
+
+    // ---------- 뿌요 (redesign) ----------
+
+    @Test
+    void treatPuyoWithAnyDifficultyAsOneCategory() {
+        // given: 뿌요는 난이도 구분이 없다
+
+        // when
+        ScoreCategory easy = new ScoreCategory(GameMode.PUYO, Difficulty.EASY);
+        ScoreCategory hard = new ScoreCategory(GameMode.PUYO, Difficulty.HARD);
+
+        // then: 어떤 난이도로 만들어도 정해진 난이도 하나로 맞춰진 같은 조합이다
+        assertEquals(easy, hard);
+        assertEquals(ScoreCategory.PUYO_DIFFICULTY, easy.difficulty());
+        assertFalse(easy.hasDifficulty());
+        assertTrue(new ScoreCategory(GameMode.ITEM, Difficulty.EASY).hasDifficulty());
+    }
+
+    @Test
+    void moveFromItemToPuyoAndUseItsOnlyDifficulty() {
+        // given
+        ScoreCategory category = new ScoreCategory(GameMode.ITEM, Difficulty.HARD);
+
+        // when
+        ScoreCategory moved = category.moveMode(1);
+
+        // then
+        assertEquals(new ScoreCategory(GameMode.PUYO, ScoreCategory.PUYO_DIFFICULTY), moved);
+    }
+
+    @Test
+    void stayOnPuyoWhenMovingDifficulty() {
+        // given
+        ScoreCategory puyo = new ScoreCategory(GameMode.PUYO, ScoreCategory.PUYO_DIFFICULTY);
+
+        // when & then: 바꿀 난이도가 없으므로 그대로다
+        assertEquals(puyo, puyo.moveDifficulty(1));
+        assertEquals(puyo, puyo.moveDifficulty(-1));
     }
 
     @Test

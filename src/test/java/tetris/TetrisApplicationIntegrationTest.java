@@ -36,6 +36,7 @@ import javafx.util.Duration;
 import javafx.stage.Window;
 
 import tetris.model.GameKind;
+import tetris.model.GameMode;
 import tetris.persistence.FileScoreRepository;
 import tetris.persistence.FileSettingsRepository;
 import tetris.settings.WindowSize;
@@ -240,6 +241,33 @@ class TetrisApplicationIntegrationTest {
             return null;
         });
     }
+
+    // AI-assisted code start (redesign) 뿌요도 게임 오버 뒤 이름을 받아 뿌요 순위표에 기록한다
+    @Test
+    void savePuyoGameOverScoreOnPuyoScoreboard() throws Exception {
+        CompletableFuture<Void> nameEntered = new CompletableFuture<>();
+
+        onFx(() -> {
+            clickButton("뿌요 모드 시작");
+            for (int index = 0; index < 200; index++) {
+                pressKey(KeyCode.SPACE);
+            }
+            enterNameWhenPanelAppears("PUYO tester", nameEntered, 0);
+            return null;
+        });
+
+        nameEntered.get(10, TimeUnit.SECONDS);
+        onFx(() -> {
+            assertTrue(hasLabel("PUYO tester"));
+            assertTrue(hasLabel("★"));
+            return null;
+        });
+
+        var entries = new FileScoreRepository(dataFile("scores.json")).load();
+        assertEquals(1, entries.size());
+        assertEquals(GameMode.PUYO, entries.get(0).getMode());
+    }
+    // AI-assisted code end
 
     @Test
     void startLocalPuyoForBothPlayersAndRouteKeysSeparately() throws Exception {

@@ -283,16 +283,12 @@ public class TetrisApplication extends Application {
 
     private void startPuyoGame(Stage stage) {
         PuyoGame game = new PuyoGame(new Random().nextLong());
-        GameController controller = new GameController(game, new JavaFxGameView(stage, currentSettings),
+        JavaFxGameView view = new JavaFxGameView(stage, currentSettings);
+        // AI-assisted (redesign) 뿌요도 테트리스처럼 순위권이면 이름을 받고 스코어보드(뿌요 순위표)로 간다
+        GameController controller = new GameController(game, view,
                 new JavaFxGameTimer(Game.getInitialDropInterval()), new JavaFxDelayScheduler(),
-                () -> showStartMenu(stage), score -> Platform.runLater(() -> {
-                    Alert result = new Alert(Alert.AlertType.INFORMATION);
-                    result.initOwner(stage);
-                    result.setTitle("뿌요 게임 종료");
-                    result.setHeaderText("최종 점수: " + score);
-                    result.showAndWait();
-                    showStartMenu(stage);
-                }));
+                () -> showStartMenu(stage), score -> Platform.runLater(() ->
+                        handleGameOver(stage, view, score, GameMode.PUYO, ScoreCategory.PUYO_DIFFICULTY)));
         stage.setTitle("SE Tetris - 뿌요");
         controller.start();
     }

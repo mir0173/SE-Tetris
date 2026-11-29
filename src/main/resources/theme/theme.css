@@ -276,44 +276,87 @@
     -fx-text-fill: #e0442c;
 }
 
-/* ---------- 스코어보드: 1~3위 메달, 방금 기록한 줄(형광펜) ---------- */
-.score-cell.medal {
+/* ---------- 스코어보드 (시안): 붙은 버튼 칸, 줄마다 흰 카드, 1~3위 메달, 방금 기록 강조 ---------- */
+.score-tab {
+    -fx-padding: 2 12 2 12;
+    -fx-background-color: #ffffff;
+    -fx-border-color: #14243d;
+    -fx-border-width: 1.5;
+    -fx-text-fill: #5f7491;
+}
+
+.score-tab:hover {
+    -fx-background-color: #e8f0ff;
+}
+
+.score-tab.on {
+    -fx-background-color: #14243d;
+    -fx-text-fill: #ffffff;
+}
+
+/* 뿌요를 볼 때 난이도 칸: 고를 수 없음 */
+.score-tab.off {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #b5c3d3;
+    -fx-text-fill: #b5c3d3;
+}
+
+.score-tab-arrow {
+    -fx-text-fill: #1f5fd6;
+}
+
+.score-cell {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #c8d6e6;
+    -fx-border-width: 1 0 1 0;
     -fx-text-fill: #14243d;
-    -fx-background-insets: 1 5 1 5, 2.5 6.5 2.5 6.5;
 }
 
-.score-cell.medal-gold {
-    -fx-background-color: #14243d, #f2c94c;
+.score-cell.first {
+    -fx-border-width: 1 0 1 1;
 }
 
-.score-cell.medal-silver {
-    -fx-background-color: #14243d, #cfd8e3;
+.score-cell.last {
+    -fx-border-width: 1 1 1 0;
 }
 
-.score-cell.medal-bronze {
-    -fx-background-color: #14243d, #e3a36f;
+.score-cell.score-empty {
+    -fx-text-fill: #9fb0c4;
 }
 
 .score-cell.score-highlight {
-    -fx-background-color: #ffe7a0;
-    -fx-background-insets: 0;
-    -fx-text-fill: #14243d;
+    -fx-background-color: #e8f0ff;
+    -fx-border-color: #1f5fd6;
+    -fx-border-width: 1.5 0 1.5 0;
 }
 
-.score-cell.score-highlight.medal {
-    -fx-background-insets: 0, 1 5 1 5, 2.5 6.5 2.5 6.5;
+.score-cell.score-highlight.first {
+    -fx-border-width: 1.5 0 1.5 1.5;
 }
 
+.score-cell.score-highlight.last {
+    -fx-border-width: 1.5 1.5 1.5 0;
+    -fx-text-fill: #1f5fd6;
+}
+
+/* 1~3위 순위 칸 전체를 금·은·동으로 칠하고 번호는 흰 글자 (방금 기록 줄이어도 메달 색 유지) */
+.score-cell.medal {
+    -fx-text-fill: #ffffff;
+}
+
+.score-cell.medal-gold,
 .score-cell.score-highlight.medal-gold {
-    -fx-background-color: #ffe7a0, #14243d, #f2c94c;
+    -fx-background-color: #c79a12;
 }
 
+.score-cell.medal-silver,
 .score-cell.score-highlight.medal-silver {
-    -fx-background-color: #ffe7a0, #14243d, #cfd8e3;
+    -fx-background-color: #8392a3;
 }
 
+.score-cell.medal-bronze,
 .score-cell.score-highlight.medal-bronze {
-    -fx-background-color: #ffe7a0, #14243d, #e3a36f;
+    -fx-background-color: #b06a35;
 }
 
 /* ---------- 게임 오버 이름 입력 카드 ---------- */

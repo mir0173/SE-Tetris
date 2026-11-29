@@ -30,7 +30,7 @@ class ScoreboardGroupTest {
         // when
         ScoreboardGroup group = new ScoreboardGroup(List.of());
 
-        // then: 기록이 없어도 6조합 모두 빈 스코어보드가 있다
+        // then: 기록이 없어도 7조합(뿌요 포함) 모두 빈 스코어보드가 있다
         for (ScoreCategory category : ScoreCategory.getAllCategories()) {
             assertTrue(group.getScoreboard(category).getEntries().isEmpty());
         }
@@ -252,6 +252,23 @@ class ScoreboardGroupTest {
         // when & then: 꺼낸 목록을 바꿔서 그룹을 망가뜨릴 수 없다
         assertThrows(UnsupportedOperationException.class,
                 () -> allEntries.add(createEntry("hacker", 999L, NORMAL_EASY)));
+    }
+
+    // AI-assisted (redesign) 뿌요 기록
+    @Test
+    void keepPuyoEntriesInOneSeparateScoreboard() {
+        // given: 뿌요 기록 두 개(난이도 값이 달라도)와 일반 기록 하나
+        ScoreEntry puyoEasy = new ScoreEntry(UUID.randomUUID(), "p1", 500L, GameMode.PUYO, Difficulty.EASY);
+        ScoreEntry puyoHard = new ScoreEntry(UUID.randomUUID(), "p2", 900L, GameMode.PUYO, Difficulty.HARD);
+        ScoreEntry normal = createEntry("n", 700L, NORMAL_EASY);
+
+        // when
+        ScoreboardGroup group = new ScoreboardGroup(List.of(puyoEasy, puyoHard, normal));
+
+        // then: 뿌요 두 기록은 한 순위표에 점수 순으로 있고, 일반 순위표와 섞이지 않는다
+        ScoreCategory puyo = new ScoreCategory(GameMode.PUYO, ScoreCategory.PUYO_DIFFICULTY);
+        assertEquals(List.of("p2", "p1"), extractNames(group.getScoreboard(puyo).getEntries()));
+        assertEquals(List.of("n"), extractNames(group.getScoreboard(NORMAL_EASY).getEntries()));
     }
 
     private ScoreEntry createEntry(String name, long score, ScoreCategory category) {
