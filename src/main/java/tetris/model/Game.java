@@ -320,7 +320,8 @@ public class Game implements ControlledGame {
                 heldItem,
                 pendingClearRows,
                 findGhostCells(),
-                new ArrayList<>(pendingGarbageRows));
+                new ArrayList<>(pendingGarbageRows))
+                .withProgress(calculateLevel(), totalClearedLines); // AI-assisted (redesign) 화면 LEVEL 칸용
     }
 
     /**
@@ -608,6 +609,14 @@ public class Game implements ControlledGame {
         holdUsed = true;
     }
 
+    // AI-assisted code start (redesign)
+    /** 낙하 속도가 빨라진 만큼 오르는 레벨 (1부터). 점수 계산과 화면 표시가 같이 쓴다 */
+    private long calculateLevel() {
+        long speedReduction = INITIAL_DROP_INTERVAL - dropInterval;
+        return (speedReduction + DROP_INTERVAL_STEP - 1) / DROP_INTERVAL_STEP + 1;
+    }
+    // AI-assisted code end
+
     private long getTotalDropCells() {
         return gravityDropCells + softDropCells + hardDropCells;
     }
@@ -624,8 +633,7 @@ public class Game implements ControlledGame {
 
         long previousScore = score;
         long previousClearedLines = totalClearedLines;
-        long speedReduction = INITIAL_DROP_INTERVAL - dropInterval;
-        long level = (speedReduction + DROP_INTERVAL_STEP - 1) / DROP_INTERVAL_STEP + 1;
+        long level = calculateLevel(); // AI-assisted (redesign) 식을 메서드로 옮김 (값은 그대로)
         long droppedCells = getTotalDropCells() - previousDropCells;
         boolean pieceLocked = lockedPieceCount > previousLockedPieceCount;
 

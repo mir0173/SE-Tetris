@@ -156,5 +156,35 @@ class GameSnapshotTest {
                 () -> snapshot.getClearingRows().add(18)
         );
     }
-    // AI-assisted code end (테스트 코드)
+
+    // AI-assisted code start (redesign) 레벨·지운 줄 수 (화면 LEVEL 칸용)
+    @Test
+    void treatProgressAsUnknownUntilAdded() {
+        // given / when: 진행 정보 없이 만든 스냅샷 (뿌요, P2P 상대 화면 등)
+        GameSnapshot snapshot = new GameSnapshot(new int[20][10], List.of(), null, 0L, GameStatus.PLAYING,
+                1_000L, null, null, List.of(), Map.of(), List.of());
+
+        // then
+        assertEquals(GameSnapshot.UNKNOWN, snapshot.getLevel());
+        assertEquals(GameSnapshot.UNKNOWN, snapshot.getClearedLines());
+    }
+
+    @Test
+    void addProgressWithoutChangingOtherValues() {
+        // given
+        GameSnapshot snapshot = new GameSnapshot(new int[20][10], List.of(PieceType.T), PieceType.I, 120L,
+                GameStatus.PLAYING, 800L, null, null, List.of(), Map.of(), List.of());
+
+        // when
+        GameSnapshot withProgress = snapshot.withProgress(3, 18);
+
+        // then
+        assertEquals(3, withProgress.getLevel());
+        assertEquals(18, withProgress.getClearedLines());
+        assertEquals(120L, withProgress.getScore());
+        assertEquals(800L, withProgress.getDropInterval());
+        assertEquals(List.of(PieceType.T), withProgress.getNextPieces());
+        assertEquals(PieceType.I, withProgress.getHeldPiece());
+    }
+    // AI-assisted code end
 }
