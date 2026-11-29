@@ -290,6 +290,38 @@ class GameTest {
         assertCells(game.createSnapshot(), Set.of("0,1", "0,2", "1,1", "1,2"), CELL_ID_O);
     }
 
+    // AI-assisted code start (redesign) 화면 LEVEL 칸에 쓸 레벨·지운 줄 수
+    @Test
+    void reportLevelOneAndNoLinesAtStart() {
+        // given
+        Game game = new Game(new Board(BOARD_WIDTH, BOARD_HEIGHT), sequenceGenerator(PieceType.O), Difficulty.NORMAL, GameMode.NORMAL);
+
+        // when
+        game.start();
+
+        // then
+        assertEquals(1, game.createSnapshot().getLevel());
+        assertEquals(0, game.createSnapshot().getClearedLines());
+    }
+
+    @Test
+    void reportTotalClearedLinesInSnapshot() {
+        // given: 작은 보드에서 두 줄을 지운다
+        Game game = new Game(new Board(SMALL_BOARD_WIDTH, SMALL_BOARD_HEIGHT), sequenceGenerator(PieceType.O), Difficulty.NORMAL, GameMode.NORMAL);
+        game.start();
+        game.handleCommand(GameCommand.MOVE_LEFT);
+        game.handleCommand(GameCommand.HARD_DROP);
+        game.handleCommand(GameCommand.MOVE_RIGHT);
+        game.handleCommand(GameCommand.HARD_DROP);
+
+        // when
+        game.finishLineClear();
+
+        // then
+        assertEquals(CLEARED_LINES, game.createSnapshot().getClearedLines());
+    }
+    // AI-assisted code end
+
     @Test
     void reportOnlyMostRecentClearedLines() {
         Game game = new Game(new Board(SMALL_BOARD_WIDTH, SMALL_BOARD_HEIGHT), sequenceGenerator(PieceType.O), Difficulty.NORMAL, GameMode.NORMAL);

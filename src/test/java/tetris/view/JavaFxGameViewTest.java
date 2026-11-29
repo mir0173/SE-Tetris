@@ -3,6 +3,8 @@ package tetris.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -27,6 +29,7 @@ import javafx.event.Event;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.canvas.Canvas;
+import javafx.scene.effect.ColorAdjust;
 import javafx.scene.control.Label;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
@@ -42,6 +45,9 @@ import tetris.model.GameStatus;
 import tetris.model.PieceType;
 import tetris.model.Difficulty;
 import tetris.model.GameCommand;
+import tetris.model.GameKind;
+import tetris.model.Position;
+import tetris.model.PuyoDisplay;
 
 import tetris.settings.GameSettings;
 import tetris.settings.WindowSize;
@@ -151,6 +157,252 @@ class JavaFxGameViewTest {
             }
         });
     }
+
+    // AI-assisted code start (redesign) 연출: 줄 삭제 흔들림, 점수 팝업 (효과 줄이기면 없음)
+    @ParameterizedTest
+    @CsvSource({"1, SINGLE, false", "2, DOUBLE, true", "3, TRIPLE, true", "4, TETRIS, true"})
+    void popUpClearNameAndShakeOnlyForTwoOrMoreLines(int lines, String name, boolean shaking) throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+
+            // when: 줄이 꽉 차서 삭제 연출이 시작된다
+            view.render(clearingSnapshot(lines));
+
+            // then: 지운 줄 수의 이름을 띄우고, 2줄 이상일 때만 흔든다
+            Label popup = (Label) view.getContent().lookup("#score-popup");
+            assertTrue(popup.isVisible());
+            assertEquals(name, popup.getText());
+            assertEquals(shaking, view.isBoardShaking());
+            // 4줄(TETRIS)만 빨간 펜 강조
+            assertEquals(lines == 4, popup.getStyleClass().contains(JavaFxGameView.TETRIS_POPUP_STYLE_CLASS));
+        });
+    }
+
+    @Test
+    void skipShakeAndPopupWhenEffectsAreReduced() throws Exception {
+        runOnFxThread(() -> {
+            // given: 설정의 효과 줄이기
+            JavaFxGameView view = JavaFxGameView.createEmbedded(new GameSettings(WindowSize.MEDIUM,
+                    GameSettings.getDefaultKeyBindings(), false, Difficulty.NORMAL,
+                    tetris.settings.BattleKeyBindings.defaults(), true));
+
+            // when
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(clearingSnapshot(4));
+            view.render(effectSnapshot(900L, GameStatus.PLAYING));
+
+            // then: 점수 칸은 그대로 바뀌지만 연출은 없다
+            assertFalse(view.isBoardShaking());
+            assertFalse(view.getContent().lookup("#score-popup").isVisible());
+        });
+    }
+
+    @Test
+    void notPopUpForDropPointsWithoutLineClear() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+
+            // when: 줄 삭제 없이 낙하 점수만 오른다
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(effectSnapshot(120L, GameStatus.PLAYING));
+
+            // then
+            assertFalse(view.getContent().lookup("#score-popup").isVisible());
+            assertFalse(view.isBoardShaking());
+        });
+    }
+
+    @Test
+    void flashAttackPanelWhenGarbageArrives() throws Exception {
+        runOnFxThread(() -> {
+            // given: 대전 화면 부품, 넘어온 줄 없음
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(garbageSnapshot(0));
+            assertFalse(view.isAttackFlashing());
+
+            // when: 상대가 2줄을 보낸다
+            view.render(garbageSnapshot(2));
+
+            // then
+            assertTrue(view.isAttackFlashing());
+        });
+    }
+
+    @Test
+    void notFlashAttackPanelWhenEffectsAreReduced() throws Exception {
+        runOnFxThread(() -> {
+            // given / when: 효과 줄이기를 켠 대전 화면 부품에 공격이 들어온다
+            JavaFxGameView reduced = JavaFxGameView.createEmbedded(new GameSettings(WindowSize.MEDIUM,
+                    GameSettings.getDefaultKeyBindings(), false, Difficulty.NORMAL,
+                    tetris.settings.BattleKeyBindings.defaults(), true));
+            reduced.render(garbageSnapshot(0));
+            reduced.render(garbageSnapshot(2));
+
+            // then: 효과 줄이기면 공격을 받아도 표시하지 않는다
+            assertFalse(reduced.isAttackFlashing());
+        });
+    }
+
+    @Test
+    void greyOutBoardOnGameOver() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            Canvas board = (Canvas) view.getContent().lookup("#game-board");
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            assertNull(board.getEffect());
+
+            // when
+            view.render(effectSnapshot(100L, GameStatus.GAMEOVER));
+
+            // then: 색을 뺀 회색 보드 (대전에서는 진 쪽을 한눈에 구분)
+            ColorAdjust grey = assertInstanceOf(ColorAdjust.class, board.getEffect());
+            assertEquals(-1, grey.getSaturation(), 0.001);
+        });
+    }
+
+    @Test
+    void popUpAndShakeForEveryChainStepFromTwo() throws Exception {
+        runOnFxThread(() -> {
+            // given: 뿌요 게임, 연쇄 없음
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(puyoSnapshot(GameStatus.PLAYING, 0));
+            Label popup = (Label) view.getContent().lookup("#score-popup");
+
+            // when: 1연쇄 (삭제 상태가 시작된다)
+            view.render(puyoSnapshot(GameStatus.CLEARING, 1));
+
+            // then: 1연쇄는 팝업도 흔들림도 없다
+            assertFalse(popup.isVisible());
+            assertFalse(view.isBoardShaking());
+
+            // when: 삭제 상태가 끝나지 않은 채로 2연쇄, 3연쇄가 이어진다
+            view.render(puyoSnapshot(GameStatus.CLEARING, 2));
+
+            // then: 연쇄 수가 늘 때마다 팝업과 흔들림
+            assertTrue(popup.isVisible());
+            assertEquals("2 CHAIN", popup.getText());
+            assertTrue(view.isBoardShaking());
+
+            view.render(puyoSnapshot(GameStatus.CLEARING, 3));
+            assertEquals("3 CHAIN", popup.getText());
+            assertTrue(view.isBoardShaking());
+        });
+    }
+
+    @Test
+    void drawChainPopupDifferentlyFromLineClearNames() throws Exception {
+        runOnFxThread(() -> {
+            // given: 테트리스에서 4줄(TETRIS)을 지운 적이 있는 화면
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(clearingSnapshot(4));
+            Label popup = (Label) view.getContent().lookup("#score-popup");
+
+            // when: 뿌요 2연쇄
+            view.render(puyoSnapshot(GameStatus.PLAYING, 0));
+            view.render(puyoSnapshot(GameStatus.CLEARING, 1));
+            view.render(puyoSnapshot(GameStatus.CLEARING, 2));
+
+            // then: 연쇄 전용 모양, TETRIS 강조는 남지 않는다
+            assertTrue(popup.getStyleClass().contains(JavaFxGameView.CHAIN_POPUP_STYLE_CLASS));
+            assertFalse(popup.getStyleClass().contains(JavaFxGameView.TETRIS_POPUP_STYLE_CLASS));
+
+            // when: 다시 테트리스 1줄
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(clearingSnapshot(1));
+
+            // then: 줄 이름에는 연쇄 모양이 남지 않는다
+            assertEquals("SINGLE", popup.getText());
+            assertFalse(popup.getStyleClass().contains(JavaFxGameView.CHAIN_POPUP_STYLE_CLASS));
+        });
+    }
+
+    @Test
+    void notReplayClearEffectAfterResumingFromPause() throws Exception {
+        runOnFxThread(() -> {
+            // given: 2줄 삭제 연출이 나온 뒤 끝날 때까지 기다린 상태
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(clearingSnapshot(2));
+            Label popup = (Label) view.getContent().lookup("#score-popup");
+            popup.setVisible(false);
+
+            // when: 삭제 중에 일시정지했다가 다시 이어 간다
+            view.render(effectSnapshot(100L, GameStatus.PAUSED));
+            view.render(clearingSnapshot(2));
+
+            // then: 같은 삭제의 팝업을 다시 띄우지 않는다
+            assertFalse(popup.isVisible());
+        });
+    }
+
+    private static GameSnapshot puyoSnapshot(GameStatus status, int chain) {
+        int[][] cells = new int[GameKind.PUYO.height()][GameKind.PUYO.width()];
+        java.util.Set<Position> clearing = status == GameStatus.CLEARING
+                ? java.util.Set.of(new Position(GameKind.PUYO.height() - 1, 0)) : java.util.Set.of();
+        return GameSnapshot.puyo(cells, 0L, status, 1_000L, new PuyoDisplay(List.of(), clearing, chain, 0));
+    }
+
+    private static GameSnapshot garbageSnapshot(int pendingRows) {
+        List<int[]> rows = new ArrayList<>();
+        for (int i = 0; i < pendingRows; i++) {
+            rows.add(new int[BOARD_COLUMNS]);
+        }
+        return new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.I), null, 0L,
+                GameStatus.PLAYING, 1_000L, null, null, List.of(), Map.of(), rows);
+    }
+
+    @Test
+    void showLevelAndClearedLinesWhenKnown() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+
+            // when: 레벨 3, 지금까지 18줄
+            view.render(effectSnapshot(0L, GameStatus.PLAYING).withProgress(3, 18));
+
+            // then
+            Label level = (Label) view.getContent().lookup("#level-label");
+            Label lines = (Label) view.getContent().lookup("#lines-label");
+            assertTrue(level.isVisible());
+            assertEquals("LV 3", level.getText());
+            assertEquals("18 LINES", lines.getText());
+        });
+    }
+
+    @Test
+    void hideLevelWhenUnknown() throws Exception {
+        runOnFxThread(() -> {
+            // given / when: 레벨 정보가 없는 스냅샷 (뿌요, P2P 상대 화면)
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(effectSnapshot(0L, GameStatus.PLAYING));
+
+            // then: 낙하 간격만 보인다
+            assertFalse(view.getContent().lookup("#level-label").isVisible());
+            assertFalse(view.getContent().lookup("#lines-label").isVisible());
+            assertTrue(view.getContent().lookup("#interval-label").isVisible());
+        });
+    }
+
+    private static GameSnapshot clearingSnapshot(int lines) {
+        List<Integer> clearing = new ArrayList<>();
+        for (int i = 0; i < lines; i++) {
+            clearing.add(BOARD_ROWS - 1 - i);
+        }
+        return new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.I), null, 100L,
+                GameStatus.CLEARING, 1_000L, null, null, clearing, Map.of(), List.of());
+    }
+
+    private static GameSnapshot effectSnapshot(long score, GameStatus status) {
+        List<Integer> clearing = status == GameStatus.CLEARING ? List.of(BOARD_ROWS - 1) : List.of();
+        return new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.I), null, score, status,
+                1_000L, null, null, clearing, Map.of(), List.of());
+    }
+    // AI-assisted code end
 
     // AI-assisted code start (redesign) 게임 오버 이름 입력 카드
     @Test

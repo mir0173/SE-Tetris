@@ -58,7 +58,7 @@ class JavaFxP2pGameViewTest {
             JavaFxP2pGameView view = new JavaFxP2pGameView(settings, () -> { });
             GameSnapshot snapshot = new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.T),
                     PieceType.I, 0L, GameStatus.PLAYING, 1_000L, null, null, List.of(), Map.of(), List.of());
-            view.getLocalView().render(snapshot);
+            view.getLocalView().render(snapshot.withProgress(1, 0)); // 내 화면은 LEVEL 칸이 보인다 (가장 높은 경우)
             view.renderRemote(snapshot);
             view.renderRemainingSeconds(90);
             view.renderConnectionHealth(new PeerHealth(25, false));

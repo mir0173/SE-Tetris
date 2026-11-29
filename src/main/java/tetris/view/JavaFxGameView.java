@@ -4,6 +4,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import javafx.animation.Animation;
+import javafx.animation.FadeTransition;
+import javafx.animation.ParallelTransition;
+import javafx.animation.PauseTransition;
+import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -12,16 +17,19 @@ import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Label;
+import javafx.scene.effect.ColorAdjust;
 import javafx.scene.effect.GaussianBlur;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 import tetris.model.Board;
 import tetris.model.GameCommand;
 import tetris.model.GameSnapshot;
@@ -59,6 +67,19 @@ public class JavaFxGameView implements GameView {
     private static final double NOTE_FONT_SIZE = 11;
     private static final double PAUSE_FONT_SIZE = 15;
     private static final double PAUSE_BLUR_RADIUS = 4;
+    private static final double SHAKE_DISTANCE = 4; // 줄 삭제 때 보드 흔들림 (화면 배율을 곱함)
+    private static final double SHAKE_STEP_MILLIS = 40;
+    private static final int SHAKE_CYCLE_COUNT = 4;
+    private static final double POPUP_MILLIS = 700; // 얻은 점수 팝업이 떠올라 사라지는 시간
+    private static final double POPUP_RISE = 36;
+    private static final double POPUP_FONT_SIZE = 26;
+    private static final int MIN_SHAKE_SIZE = 2; // 2줄(뿌요는 2연쇄) 이상일 때만 흔든다
+    private static final int TETRIS_LINES = 4;
+    static final String TETRIS_POPUP_STYLE_CLASS = "tetris";
+    static final String CHAIN_POPUP_STYLE_CLASS = "chain"; // AI-assisted (redesign) 뿌요 연쇄는 파란 펜으로
+    private static final double ATTACK_FLASH_MILLIS = 700; // 공격 받았을 때 ATTACK 칸이 빨갛게 보이는 시간
+    static final String ATTACK_FLASH_STYLE_CLASS = "attack-flash";
+    private static final double GAME_OVER_SATURATION = -1; // 게임 오버 보드는 색을 빼서 회색으로
     private static final double PREVIEW_CELL_RATIO = 0.6;
     private static final int SPAWN_ROTATION = 0;
     private static final int GARBAGE_PREVIEW_ROWS = 10; // 넘어온 줄은 최대 10줄까지 대기한다
@@ -81,15 +102,29 @@ public class JavaFxGameView implements GameView {
     private final Label chainLabel = new Label();
     private final Label scoreLabel = new Label("000000");
     private final Label intervalLabel = new Label("1000ms");
+    // AI-assisted code start (redesign) LEVEL 칸: "LV 3" + 낙하 간격, 아래에 "18 LINES". 정보가 없으면 SPEED 칸(간격만)
+    private final Label levelLabel = new Label();
+    private final Label linesLabel = new Label();
+    private Label speedTitle;
+    // AI-assisted code end
     private final Label pauseLabel = new Label();
     private final Label garbageCountLabel = new Label("넘어온 줄: 0"); // AI-assisted (T17)
     private final Region pauseShade = new Region(); // AI-assisted (redesign) 일시정지 때 보드를 덮는 반투명 종이
+    private final Label scorePopup = new Label(); // AI-assisted (redesign) 지운 줄 이름 (DOUBLE, TETRIS 등)
+    private final boolean effectsEnabled; // AI-assisted (redesign) 설정의 효과 줄이기가 꺼져 있으면 true
     private final KeyHintBar keyHints = new KeyHintBar(); // AI-assisted (redesign) 1인 게임 화면 아래 키 안내
 
     private VBox holdPanel;
     private VBox chainPanel;
     private Consumer<GameCommand> commandHandler;
     private boolean pauseKeyHeld;
+    private TranslateTransition boardShake; // AI-assisted (redesign)
+    private ParallelTransition popupAnimation; // AI-assisted (redesign)
+    private GameStatus lastStatus; // AI-assisted (redesign) 바로 전 그림의 상태 (줄 삭제 시작·끝을 알아내려고)
+    private int lastChain; // AI-assisted (redesign) 바로 전 그림의 뿌요 연쇄 수 (연쇄가 이어지는 것을 알아내려고)
+    private VBox garbagePanel; // AI-assisted (redesign) ATTACK 칸 (대전 화면에서만 보임)
+    private PauseTransition attackFlash; // AI-assisted (redesign)
+    private int lastPendingRows; // AI-assisted (redesign)
     private boolean puyoKeysApplied;
     private Parent content;
     private Label keyHelpLabel;
@@ -104,6 +139,7 @@ public class JavaFxGameView implements GameView {
         this.keyBindings = Map.copyOf(settings.getKeyBindings());
         this.scale = settings.getWindowSize().getScale();
         this.renderer = new BlockRenderer(settings.isColorBlindMode());
+        this.effectsEnabled = !settings.isReducedEffects(); // AI-assisted (redesign)
         this.nextCanvas = new Canvas(PREVIEW_WIDTH * scale, PREVIEW_HEIGHT * scale);
         this.holdCanvas = new Canvas(PREVIEW_WIDTH * scale, PREVIEW_HEIGHT * scale);
         this.garbageCanvas = new Canvas(GARBAGE_PREVIEW_SIZE * scale, GARBAGE_PREVIEW_SIZE * scale); // AI-assisted
@@ -145,6 +181,7 @@ public class JavaFxGameView implements GameView {
             List<int[]> pendingRows = snapshot.getPendingGarbageRows();
             drawGarbagePreview(pendingRows);
             garbageCountLabel.setText("넘어온 줄: " + pendingRows.size());
+            flashWhenAttacked(pendingRows.size()); // AI-assisted (redesign)
             PieceType nextPiece = snapshot.getNextPieces().isEmpty() ? null : snapshot.getNextPieces().getFirst();
             drawPreview(nextCanvas, nextPiece, snapshot.getNextPieceItem());
             drawPreview(holdCanvas, snapshot.getHeldPiece(), snapshot.getHeldPieceItem());
@@ -155,11 +192,126 @@ public class JavaFxGameView implements GameView {
         // AI-assisted code start (redesign)
         scoreLabel.setText(String.format("%06d", snapshot.getScore()));
         intervalLabel.setText(snapshot.getDropInterval() + "ms");
+        renderProgress(snapshot); // AI-assisted (redesign)
         boolean paused = snapshot.getStatus() == GameStatus.PAUSED;
         pauseLabel.setVisible(paused);
-        boardCanvas.setEffect(paused ? new GaussianBlur(PAUSE_BLUR_RADIUS * scale) : null);
+        boardCanvas.setEffect(paused ? new GaussianBlur(PAUSE_BLUR_RADIUS * scale)
+                : snapshot.getStatus() == GameStatus.GAMEOVER ? new ColorAdjust(0, GAME_OVER_SATURATION, 0, 0)
+                : null); // 게임 오버면 보드를 회색으로 (대전에서는 진 쪽이 한눈에 보인다)
+        playLineClearEffects(snapshot);
         // AI-assisted code end
     }
+
+    // AI-assisted code start (redesign)
+    /** 줄 삭제 연출이 지금 보드를 흔들고 있는지 (테스트용) */
+    boolean isBoardShaking() {
+        return boardShake != null && boardShake.getStatus() == Animation.Status.RUNNING;
+    }
+
+    /**
+     * 줄 삭제가 시작되면 지운 줄 수의 이름(SINGLE·DOUBLE·TRIPLE·TETRIS)을 보드 위에 띄우고,
+     * 2줄 이상이면 보드를 짧게 흔든다. 뿌요는 연쇄 수가 늘 때마다(2연쇄부터) "N CHAIN"을 띄우고 흔든다.
+     * 뿌요는 연쇄가 끝날 때까지 삭제 상태가 이어지므로, 상태가 아니라 연쇄 수가 늘었는지로 알아낸다.
+     * 그림만 바꾸며 게임 진행(시간·점수)에는 영향이 없다. 효과 줄이기를 켜면 하지 않는다.
+     */
+    private void playLineClearEffects(GameSnapshot snapshot) {
+        GameStatus status = snapshot.getStatus();
+        if (status == GameStatus.PAUSED) {
+            return; // 삭제 중에 멈췄다가 이어 가도 같은 연출을 다시 띄우지 않는다
+        }
+        PuyoDisplay puyo = snapshot.getPuyo();
+        boolean clearing = status == GameStatus.CLEARING;
+        boolean clearStarted = puyo == null
+                ? clearing && lastStatus != GameStatus.CLEARING
+                : clearing && puyo.chain() > lastChain;
+        lastStatus = status;
+        lastChain = puyo == null ? 0 : puyo.chain();
+        if (!clearStarted || !effectsEnabled) {
+            return;
+        }
+
+        int size = puyo == null ? snapshot.getClearingRows().size() : puyo.chain();
+        String name = puyo == null ? findClearName(size) : size >= MIN_SHAKE_SIZE ? size + " CHAIN" : null;
+        if (name != null) {
+            scorePopup.setText(name);
+            scorePopup.getStyleClass().removeAll(TETRIS_POPUP_STYLE_CLASS, CHAIN_POPUP_STYLE_CLASS);
+            if (puyo != null) {
+                scorePopup.getStyleClass().add(CHAIN_POPUP_STYLE_CLASS); // 연쇄는 파란 펜 (줄 이름과 구분)
+            } else if (size >= TETRIS_LINES) {
+                scorePopup.getStyleClass().add(TETRIS_POPUP_STYLE_CLASS); // 4줄은 빨간 펜으로 강조
+            }
+            scorePopup.setVisible(true);
+            popupAnimation.playFromStart();
+        }
+        if (size >= MIN_SHAKE_SIZE) {
+            boardShake.playFromStart();
+        }
+    }
+
+    // 한 번에 지운 줄 수의 이름 (4줄 이상은 TETRIS)
+    static String findClearName(int lines) {
+        return switch (lines) {
+            case 0 -> null;
+            case 1 -> "SINGLE";
+            case 2 -> "DOUBLE";
+            case 3 -> "TRIPLE";
+            default -> "TETRIS";
+        };
+    }
+
+    // 레벨·지운 줄 수를 알면 LEVEL 칸으로, 모르면(뿌요, P2P 상대 화면) 낙하 간격만 보이는 SPEED 칸으로
+    private void renderProgress(GameSnapshot snapshot) {
+        boolean known = snapshot.getLevel() != GameSnapshot.UNKNOWN;
+        speedTitle.setText(known ? "LEVEL" : "SPEED");
+        levelLabel.setVisible(known);
+        linesLabel.setVisible(known);
+        if (known) {
+            levelLabel.setText("LV " + snapshot.getLevel());
+            linesLabel.setText(snapshot.getClearedLines() + " LINES");
+        }
+    }
+
+    /** 공격 받은 표시(ATTACK 칸 빨간 테두리)가 지금 켜져 있는지 (테스트용) */
+    boolean isAttackFlashing() {
+        return garbagePanel.getStyleClass().contains(ATTACK_FLASH_STYLE_CLASS);
+    }
+
+    // 넘어온 줄이 늘어나면(상대가 공격하면) ATTACK 칸을 잠깐 빨갛게 표시한다
+    private void flashWhenAttacked(int pendingRows) {
+        boolean attacked = pendingRows > lastPendingRows;
+        lastPendingRows = pendingRows;
+        if (!attacked || !effectsEnabled) {
+            return;
+        }
+        if (!garbagePanel.getStyleClass().contains(ATTACK_FLASH_STYLE_CLASS)) {
+            garbagePanel.getStyleClass().add(ATTACK_FLASH_STYLE_CLASS);
+        }
+        attackFlash.playFromStart();
+    }
+
+    private void createLineClearEffects(Node board) {
+        boardShake = new TranslateTransition(Duration.millis(SHAKE_STEP_MILLIS), board);
+        boardShake.setFromX(-SHAKE_DISTANCE * scale);
+        boardShake.setToX(SHAKE_DISTANCE * scale);
+        boardShake.setAutoReverse(true);
+        boardShake.setCycleCount(SHAKE_CYCLE_COUNT);
+        boardShake.setOnFinished(event -> board.setTranslateX(0));
+
+        scorePopup.setId("score-popup");
+        scorePopup.getStyleClass().add("score-popup");
+        scorePopup.setFont(Theme.monoFont(FontWeight.BOLD, POPUP_FONT_SIZE * scale));
+        scorePopup.setMouseTransparent(true);
+        scorePopup.setVisible(false);
+        TranslateTransition rise = new TranslateTransition(Duration.millis(POPUP_MILLIS), scorePopup);
+        rise.setFromY(0);
+        rise.setToY(-POPUP_RISE * scale);
+        FadeTransition fade = new FadeTransition(Duration.millis(POPUP_MILLIS), scorePopup);
+        fade.setFromValue(1);
+        fade.setToValue(0);
+        popupAnimation = new ParallelTransition(rise, fade);
+        popupAnimation.setOnFinished(event -> scorePopup.setVisible(false));
+    }
+    // AI-assisted code end
 
     private void renderPuyoSidebar(PuyoDisplay puyo) {
         holdPanel.setVisible(false);
@@ -251,8 +403,25 @@ public class JavaFxGameView implements GameView {
         chainPanel = createPanel("CHAIN", chainLabel);
         chainPanel.setId("puyo-chain"); // 뿌요에서만 보이는 연쇄 칸
         VBox scorePanel = createPanel("SCORE", scoreLabel);
-        VBox speedPanel = createPanel("SPEED", intervalLabel);
-        VBox garbagePanel = createPanel("ATTACK", garbageCanvas, garbageCountLabel);
+        // AI-assisted code start (redesign) 레벨과 낙하 간격을 한 줄에, 지운 줄 수는 그 아래 작은 글자로
+        levelLabel.setId("level-label");
+        linesLabel.setId("lines-label");
+        styleText(levelLabel, VALUE_STYLE_CLASS, Theme.monoFont(FontWeight.BOLD, VALUE_FONT_SIZE * scale));
+        styleText(linesLabel, NOTE_STYLE_CLASS, Theme.monoFont(FontWeight.BOLD, NOTE_FONT_SIZE * scale));
+        for (Label progress : new Label[] {levelLabel, linesLabel}) {
+            progress.managedProperty().bind(progress.visibleProperty());
+            progress.setVisible(false);
+        }
+        Region speedSpacer = new Region();
+        HBox.setHgrow(speedSpacer, Priority.ALWAYS);
+        HBox speedRow = new HBox(levelLabel, speedSpacer, intervalLabel);
+        speedRow.setAlignment(Pos.BASELINE_LEFT);
+        VBox speedPanel = createPanel("SPEED", speedRow, linesLabel);
+        speedTitle = (Label) speedPanel.getChildren().get(0);
+        // AI-assisted code end
+        garbagePanel = createPanel("ATTACK", garbageCanvas, garbageCountLabel);
+        attackFlash = new PauseTransition(Duration.millis(ATTACK_FLASH_MILLIS)); // AI-assisted (redesign)
+        attackFlash.setOnFinished(event -> garbagePanel.getStyleClass().remove(ATTACK_FLASH_STYLE_CLASS));
 
         boolean showGarbage = !attachToStage; // 공격 줄은 대전 화면(embedded)에서만 받는다
         garbagePanel.setVisible(showGarbage);
@@ -276,9 +445,10 @@ public class JavaFxGameView implements GameView {
         pauseShade.visibleProperty().bind(pauseLabel.visibleProperty());
         pauseShade.setMouseTransparent(true);
 
-        StackPane boardArea = new StackPane(boardCanvas, pauseShade, pauseLabel);
+        StackPane boardArea = new StackPane(boardCanvas, pauseShade, pauseLabel, scorePopup);
         boardArea.getStyleClass().add("board-frame");
         boardArea.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        createLineClearEffects(boardArea); // AI-assisted (redesign)
 
         VBox sidebar = new VBox(
                 SIDEBAR_SPACING * scale,

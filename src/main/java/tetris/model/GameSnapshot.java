@@ -18,6 +18,11 @@ public class GameSnapshot {
     private final List<Integer> clearingRows; // 삭제 대기 중인 줄 번호, 없으면 빈 목록
     private final Map<Position, Integer> ghostPieceCells;
     private final List<int[]> pendingGarbageRows; // 받았지만 아직 보드에 들어가지 않은 공격 줄
+    // AI-assisted code start (redesign) 화면 LEVEL 칸용 진행 정보. 모르면(뿌요, P2P 상대 화면) UNKNOWN
+    public static final long UNKNOWN = -1;
+    private final long level;
+    private final long clearedLines;
+    // AI-assisted code end
 
     public GameSnapshot(
             int[][] cells,
@@ -32,20 +37,43 @@ public class GameSnapshot {
             Map<Position, Integer> ghostPieceCells,
             List<int[]> pendingGarbageRows) {
         this(cells, nextPieces, heldPiece, score, status, dropInterval, nextPieceItem, heldPieceItem,
-                clearingRows, ghostPieceCells, pendingGarbageRows, null);
+                clearingRows, ghostPieceCells, pendingGarbageRows, null, UNKNOWN, UNKNOWN);
     }
 
     public static GameSnapshot puyo(int[][] cells, long score, GameStatus status, long dropInterval,
             PuyoDisplay display) {
         return new GameSnapshot(cells, List.of(), null, score, status, dropInterval, null, null,
-                List.of(), Map.of(), List.of(), java.util.Objects.requireNonNull(display));
+                List.of(), Map.of(), List.of(), java.util.Objects.requireNonNull(display), UNKNOWN, UNKNOWN);
     }
+
+    // AI-assisted code start (redesign)
+    /**
+     * 레벨과 지금까지 지운 줄 수를 붙인 복사본을 만든다. 다른 값은 그대로다.
+     *
+     * @param level        현재 레벨 (1부터)
+     * @param clearedLines 지금까지 지운 줄 수
+     */
+    public GameSnapshot withProgress(long level, long clearedLines) {
+        return new GameSnapshot(cells, nextPieces, heldPiece, score, status, dropInterval, nextPieceItem,
+                heldPieceItem, clearingRows, ghostPieceCells, pendingGarbageRows, puyo, level, clearedLines);
+    }
+
+    public long getLevel() {
+        return level;
+    }
+
+    public long getClearedLines() {
+        return clearedLines;
+    }
+    // AI-assisted code end
 
     private GameSnapshot(int[][] cells, List<PieceType> nextPieces, PieceType heldPiece, long score,
             GameStatus status, long dropInterval, Item nextPieceItem, Item heldPieceItem,
             List<Integer> clearingRows, Map<Position, Integer> ghostPieceCells, List<int[]> pendingGarbageRows,
-            PuyoDisplay puyo) {
+            PuyoDisplay puyo, long level, long clearedLines) {
         this.puyo = puyo;
+        this.level = level; // AI-assisted (redesign)
+        this.clearedLines = clearedLines; // AI-assisted (redesign)
         this.cells = copyCells(cells);
         this.nextPieces = List.copyOf(nextPieces);
         this.heldPiece = heldPiece;

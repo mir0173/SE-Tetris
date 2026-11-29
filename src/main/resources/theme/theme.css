@@ -152,6 +152,12 @@
     -fx-background-insets: 0, 1.5;
 }
 
+/* 상대가 줄을 보냈을 때 ATTACK 칸을 잠깐 빨간 테두리로 */
+.game-panel.attack-flash {
+    -fx-background-color: #e0442c, #fff3f1;
+    -fx-background-insets: 0, 3;
+}
+
 .game-panel-title {
     -fx-text-fill: #5f7491;
 }
@@ -162,6 +168,28 @@
 
 .game-note {
     -fx-text-fill: #5f7491;
+}
+
+/* 지운 줄 이름 SINGLE·DOUBLE·TRIPLE·TETRIS, 뿌요 N CHAIN (보드 위로 떠올라 사라짐).
+   줄 삭제 강조(파랑)와 겹쳐도 구분되도록 흰 바탕 + 먹 테두리의 도장 모양, TETRIS는 빨간 펜 */
+.score-popup {
+    -fx-text-fill: #14243d;
+    -fx-background-color: #14243d, #ffffff;
+    -fx-background-insets: 0, 2;
+    -fx-padding: 2 12 4 12;
+    -fx-rotate: -4;
+}
+
+.score-popup.tetris {
+    -fx-text-fill: #e0442c;
+    -fx-background-color: #e0442c, #ffffff;
+}
+
+/* 뿌요 연쇄: 파란 펜 + 반대쪽으로 기울여 SINGLE 같은 줄 이름과 구분 */
+.score-popup.chain {
+    -fx-text-fill: #1f5fd6;
+    -fx-background-color: #1f5fd6, #e8f0ff;
+    -fx-rotate: 4;
 }
 
 .pause-shade {
