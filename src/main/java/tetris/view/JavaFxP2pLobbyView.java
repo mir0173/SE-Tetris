@@ -6,15 +6,19 @@ import java.net.SocketException;
 import java.util.Collections;
 
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.FontWeight;
 import tetris.battle.BattleMode;
 import tetris.battle.BattleSettings;
 import tetris.model.Difficulty;
@@ -25,10 +29,14 @@ import tetris.network.P2pLobbyController;
 import tetris.network.PeerRole;
 
 public final class JavaFxP2pLobbyView {
-    private static final double WIDTH = 620;
-    private static final double HEIGHT = 650;
     private static final double SPACING = 12;
     private static final double PADDING = 24;
+    // AI-assisted code start (redesign)
+    private static final double COLUMN_GAP = 28;
+    private static final double COLUMN_WIDTH = 330;
+    private static final double TITLE_FONT_SIZE = 22;
+    private static final double TEXT_FONT_SIZE = 14;
+    // AI-assisted code end
 
     private final TextField addressField = new TextField("127.0.0.1");
     private final TextField portField = new TextField(String.valueOf(P2pLobbyController.DEFAULT_PORT));
@@ -84,28 +92,74 @@ public final class JavaFxP2pLobbyView {
         Label ipLabel = new Label("내 IPv4: " + findLocalAddresses());
         ipLabel.setWrapText(true);
 
-        GridPane fields = new GridPane();
-        fields.setHgap(SPACING);
-        fields.setVgap(SPACING);
-        fields.addRow(0, new Label("상대 IPv4"), addressField);
-        fields.addRow(1, new Label("포트"), portField);
-        fields.addRow(2, new Label("대전 모드"), modeBox);
-        fields.addRow(3, new Label("난이도"), difficultyBox);
-        fields.addRow(4, new Label("제한시간(초)"), durationSpinner);
-        fields.addRow(5, new Label("게임 종류"), gameBox);
+        // AI-assisted code start (redesign)
+        // 왼쪽 칸: 연결(내 IP, 상대 IP·포트, 서버 열기·접속) + 경기 설정(서버만 바꿀 수 있음)
+        GridPane connectFields = createFields();
+        connectFields.addRow(0, createText("상대 IPv4"), addressField);
+        connectFields.addRow(1, createText("포트"), portField);
+        GridPane matchFields = createFields();
+        matchFields.addRow(0, createText("대전 모드"), modeBox);
+        matchFields.addRow(1, createText("난이도"), difficultyBox);
+        matchFields.addRow(2, createText("제한시간(초)"), durationSpinner);
+        matchFields.addRow(3, createText("게임 종류"), gameBox);
+        VBox leftColumn = createColumn(SettingsRow.createGroupTitle("연결"), ipLabel, connectFields,
+                new HBox(SPACING, hostButton, connectButton),
+                SettingsRow.createGroupTitle("경기 설정 (서버만 변경)"), matchFields);
 
-        VBox root = new VBox(SPACING, new Label("P2P 대전"), ipLabel,
-                fields, new HBox(SPACING, hostButton, connectButton), statusLabel, healthLabel,
-                localReadyLabel, remoteReadyLabel, readyButton, matchLabel, resetButton,
-                new HBox(SPACING, cancelButton, backButton));
+        // 오른쪽 칸: 상태(연결 메시지, 지연) + 준비(나·상대 준비 상태, 게임 시작)
+        for (Label badge : new Label[] {localReadyLabel, remoteReadyLabel}) {
+            badge.getStyleClass().add("battle-pill");
+        }
+        statusLabel.setFont(Theme.uiFont(TEXT_FONT_SIZE));
+        VBox rightColumn = createColumn(SettingsRow.createGroupTitle("상태"), statusLabel, healthLabel,
+                SettingsRow.createGroupTitle("준비"), new HBox(SPACING, localReadyLabel, remoteReadyLabel),
+                readyButton, matchLabel, resetButton);
+
+        Label title = new Label("P2P 대전");
+        title.setFont(Theme.uiFont(FontWeight.BOLD, TITLE_FONT_SIZE));
+        HBox columns = new HBox(COLUMN_GAP, leftColumn, rightColumn);
+        HBox bottomButtons = new HBox(SPACING, cancelButton, backButton);
+        bottomButtons.setAlignment(Pos.CENTER);
+        VBox root = new VBox(SPACING * 1.5, title, columns, bottomButtons);
         root.setPadding(new Insets(PADDING));
-        scene = new Scene(root, WIDTH, HEIGHT);
-        Theme.apply(scene); // AI-assisted (redesign)
+
+        // 화면 아래 키 안내 (버튼·입력 칸은 Tab으로 고르고 Space로 누른다)
+        KeyHintBar keyHints = new KeyHintBar()
+                .add("항목 이동", "TAB")
+                .add("버튼 누르기", "SPACE")
+                .add("값 바꾸기", "UP", "DOWN");
+        BorderPane frame = new BorderPane(root);
+        frame.setBottom(keyHints);
+        scene = new Scene(frame); // 크기는 내용에 맞춘다
+        Theme.apply(scene);
+        // AI-assisted code end
         gameBox.valueProperty().addListener((observable, previous, current) -> updateSettings());
         modeBox.valueProperty().addListener((observable, previous, current) -> updateSettings());
         difficultyBox.valueProperty().addListener((observable, previous, current) -> updateSettings());
         durationSpinner.valueProperty().addListener((observable, previous, current) -> updateSettings());
     }
+
+    // AI-assisted code start (redesign)
+    private GridPane createFields() {
+        GridPane fields = new GridPane();
+        fields.setHgap(SPACING);
+        fields.setVgap(SPACING);
+        return fields;
+    }
+
+    private VBox createColumn(Node... children) {
+        VBox column = new VBox(SPACING, children);
+        column.setPrefWidth(COLUMN_WIDTH);
+        column.setMinWidth(COLUMN_WIDTH);
+        return column;
+    }
+
+    private Label createText(String text) {
+        Label label = new Label(text);
+        label.setFont(Theme.uiFont(TEXT_FONT_SIZE));
+        return label;
+    }
+    // AI-assisted code end
 
     /** 화면 조작을 컨트롤러와 메뉴 복귀 동작에 연결한다. */
     public void bind(P2pLobbyController controller, Runnable onBack) {
