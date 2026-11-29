@@ -172,6 +172,8 @@ class JavaFxGameViewTest {
             assertTrue(popup.isVisible());
             assertEquals(name, popup.getText());
             assertEquals(shaking, view.isBoardShaking());
+            // 4줄(TETRIS)만 빨간 펜 강조
+            assertEquals(lines == 4, popup.getStyleClass().contains(JavaFxGameView.TETRIS_POPUP_STYLE_CLASS));
         });
     }
 

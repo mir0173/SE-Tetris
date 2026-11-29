@@ -170,10 +170,19 @@
     -fx-text-fill: #5f7491;
 }
 
-/* 지운 줄 이름 SINGLE·DOUBLE·TRIPLE·TETRIS, 뿌요 N CHAIN (보드 위로 떠올라 사라짐) */
+/* 지운 줄 이름 SINGLE·DOUBLE·TRIPLE·TETRIS, 뿌요 N CHAIN (보드 위로 떠올라 사라짐).
+   줄 삭제 강조(파랑)와 겹쳐도 구분되도록 흰 바탕 + 먹 테두리의 도장 모양, TETRIS는 빨간 펜 */
 .score-popup {
-    -fx-text-fill: #1f5fd6;
-    -fx-effect: dropshadow(gaussian, #ffffff, 4, 0.8, 0, 0);
+    -fx-text-fill: #14243d;
+    -fx-background-color: #14243d, #ffffff;
+    -fx-background-insets: 0, 2;
+    -fx-padding: 2 12 4 12;
+    -fx-rotate: -4;
+}
+
+.score-popup.tetris {
+    -fx-text-fill: #e0442c;
+    -fx-background-color: #e0442c, #ffffff;
 }
 
 .pause-shade {

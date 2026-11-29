@@ -74,6 +74,8 @@ public class JavaFxGameView implements GameView {
     private static final double POPUP_RISE = 36;
     private static final double POPUP_FONT_SIZE = 26;
     private static final int MIN_SHAKE_SIZE = 2; // 2줄(뿌요는 2연쇄) 이상일 때만 흔든다
+    private static final int TETRIS_LINES = 4;
+    static final String TETRIS_POPUP_STYLE_CLASS = "tetris";
     private static final double ATTACK_FLASH_MILLIS = 700; // 공격 받았을 때 ATTACK 칸이 빨갛게 보이는 시간
     static final String ATTACK_FLASH_STYLE_CLASS = "attack-flash";
     private static final double GAME_OVER_SATURATION = -1; // 게임 오버 보드는 색을 빼서 회색으로
@@ -222,6 +224,10 @@ public class JavaFxGameView implements GameView {
         String name = puyo == null ? findClearName(size) : size >= MIN_SHAKE_SIZE ? size + " CHAIN" : null;
         if (name != null) {
             scorePopup.setText(name);
+            scorePopup.getStyleClass().remove(TETRIS_POPUP_STYLE_CLASS);
+            if (puyo == null && size >= TETRIS_LINES) {
+                scorePopup.getStyleClass().add(TETRIS_POPUP_STYLE_CLASS); // 4줄은 빨간 펜으로 강조
+            }
             scorePopup.setVisible(true);
             popupAnimation.playFromStart();
         }
