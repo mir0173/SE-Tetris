@@ -1,10 +1,12 @@
 package tetris.view;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.Map;
 
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -17,6 +19,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.FontWeight;
 import tetris.battle.BattleMode;
 import tetris.battle.BattleSettings;
 import tetris.model.GameCommand;
@@ -29,7 +32,9 @@ import tetris.settings.GameSettings;
 /** 로컬 대전 모드 선택 화면. P2P 대기실의 대전 설정 칸(모드, 난이도, 제한시간)과 같은 구성이다. */
 public final class JavaFxBattleSetupView {
     private static final double WIDTH = 620;
-    private static final double HEIGHT = 650;
+    private static final double TITLE_FONT_SIZE = 22; // AI-assisted (redesign)
+    private static final double TEXT_FONT_SIZE = 15; // AI-assisted (redesign)
+    private static final double KEY_GAP = 4; // AI-assisted (redesign) 좌우 이동 키캡 두 개 사이
     private static final double SPACING = 12;
     private static final double PADDING = 24;
     private static final int DURATION_STEP_SECONDS = 10;
@@ -99,12 +104,11 @@ public final class JavaFxBattleSetupView {
         GridPane gridPane = new GridPane();
         gridPane.setHgap(SPACING);
         gridPane.setVgap(SPACING);
-        gridPane.addRow(0, new Label("대전 모드"), modeBox);
-        gridPane.addRow(1, new Label("난이도"), difficultyBox);
-        gridPane.addRow(2, new Label("제한시간(초)"), durationSpinner);
-        gridPane.addRow(3, new Label("게임 종류"), gameBox);
+        gridPane.addRow(0, createText("대전 모드"), modeBox);
+        gridPane.addRow(1, createText("난이도"), difficultyBox);
+        gridPane.addRow(2, createText("제한시간(초)"), durationSpinner);
+        gridPane.addRow(3, createText("게임 종류"), gameBox);
 
-        Label keyGuideTitle = new Label(KEY_GUIDE_TITLE);
         GridPane keyGuide = createKeyGuide(settings.getBattleKeyBindings());
         keyGuide.setId("battle-key-guide");
 
@@ -112,10 +116,15 @@ public final class JavaFxBattleSetupView {
         keySettingsButton.setOnAction(event -> onOpenKeySettings.run());
         backButton.setOnAction(event -> onBack.run());
 
+        // AI-assisted code start (redesign) 제목 + 묶음 제목(경기 설정 / 대전 키) + 버튼
+        Label title = new Label("로컬 대전");
+        title.setFont(Theme.uiFont(FontWeight.BOLD, TITLE_FONT_SIZE));
         HBox buttonBox = new HBox(SPACING, startButton, keySettingsButton, backButton);
-        VBox root = new VBox(SPACING, new Label("로컬 대전"), gridPane,
-                keyGuideTitle, keyGuide, buttonBox);
+        buttonBox.setAlignment(Pos.CENTER);
+        VBox root = new VBox(SPACING, title, SettingsRow.createGroupTitle("경기 설정"), gridPane,
+                SettingsRow.createGroupTitle(KEY_GUIDE_TITLE), keyGuide, buttonBox);
         root.setPadding(new Insets(PADDING));
+        // AI-assisted code end
 
         // AI-assisted code start (redesign)
         KeyHintBar keyHints = new KeyHintBar()
@@ -126,7 +135,8 @@ public final class JavaFxBattleSetupView {
         BorderPane frame = new BorderPane(root);
         frame.setBottom(keyHints);
 
-        scene = new Scene(frame, WIDTH, HEIGHT);
+        frame.setPrefWidth(WIDTH); // AI-assisted (redesign) 높이는 내용에 맞춘다
+        scene = new Scene(frame);
         Theme.apply(scene);
         // AI-assisted code end
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::handleKeyPressed);
@@ -172,29 +182,47 @@ public final class JavaFxBattleSetupView {
         Map<GameCommand, String> firstKeys = battleKeyBindings.getFirstPlayerKeys();
         Map<GameCommand, String> secondKeys = battleKeyBindings.getSecondPlayerKeys();
 
+        // AI-assisted code start (redesign) 키는 키캡 모양, 1P·2P 머리글은 플레이어 색
         GridPane keyGuide = new GridPane();
-        keyGuide.setHgap(SPACING);
-        keyGuide.setVgap(SPACING);
-        keyGuide.addRow(0, new Label(""), new Label("1P"), new Label("2P"));
-        keyGuide.addRow(1, new Label(MOVE_LEFT_RIGHT_LABEL),
-                new Label(firstKeys.get(GameCommand.MOVE_LEFT) + " / " + firstKeys.get(GameCommand.MOVE_RIGHT)),
-                new Label(secondKeys.get(GameCommand.MOVE_LEFT) + " / " + secondKeys.get(GameCommand.MOVE_RIGHT)));
-        keyGuide.addRow(2, new Label(ROTATE_CLOCKWISE_LABEL),
-                new Label(firstKeys.get(GameCommand.ROTATE_CLOCKWISE)),
-                new Label(secondKeys.get(GameCommand.ROTATE_CLOCKWISE)));
-        keyGuide.addRow(3, new Label(SOFT_DROP_LABEL),
-                new Label(firstKeys.get(GameCommand.SOFT_DROP)),
-                new Label(secondKeys.get(GameCommand.SOFT_DROP)));
-        keyGuide.addRow(4, new Label(HARD_DROP_LABEL),
-                new Label(firstKeys.get(GameCommand.HARD_DROP)),
-                new Label(secondKeys.get(GameCommand.HARD_DROP)));
-        keyGuide.addRow(5, new Label(HOLD_LABEL),
-                new Label(firstKeys.get(GameCommand.HOLD)),
-                new Label(secondKeys.get(GameCommand.HOLD)));
-        keyGuide.addRow(6, new Label(ROTATE_COUNTERCLOCKWISE_LABEL),
-                new Label(firstKeys.get(GameCommand.ROTATE_COUNTERCLOCKWISE)),
-                new Label(secondKeys.get(GameCommand.ROTATE_COUNTERCLOCKWISE)));
+        keyGuide.setHgap(SPACING * 2);
+        keyGuide.setVgap(KEY_GAP * 2);
+        Label firstHeader = createText("1P");
+        firstHeader.getStyleClass().add(JavaFxBattleView.FIRST_NAME_STYLE_CLASS);
+        Label secondHeader = createText("2P");
+        secondHeader.getStyleClass().add(JavaFxBattleView.SECOND_NAME_STYLE_CLASS);
+        keyGuide.addRow(0, new Label(""), firstHeader, secondHeader);
+        keyGuide.addRow(1, createText(MOVE_LEFT_RIGHT_LABEL),
+                createKeycaps(firstKeys.get(GameCommand.MOVE_LEFT), firstKeys.get(GameCommand.MOVE_RIGHT)),
+                createKeycaps(secondKeys.get(GameCommand.MOVE_LEFT), secondKeys.get(GameCommand.MOVE_RIGHT)));
+        List<GameCommand> commands = List.of(GameCommand.ROTATE_CLOCKWISE, GameCommand.SOFT_DROP,
+                GameCommand.HARD_DROP, GameCommand.HOLD, GameCommand.ROTATE_COUNTERCLOCKWISE);
+        List<String> names = List.of(ROTATE_CLOCKWISE_LABEL, SOFT_DROP_LABEL, HARD_DROP_LABEL, HOLD_LABEL,
+                ROTATE_COUNTERCLOCKWISE_LABEL);
+        for (int index = 0; index < commands.size(); index++) {
+            GameCommand command = commands.get(index);
+            keyGuide.addRow(index + 2, createText(names.get(index)),
+                    createKeycaps(firstKeys.get(command)), createKeycaps(secondKeys.get(command)));
+        }
         return keyGuide;
     }
+
+    private Label createText(String text) {
+        Label label = new Label(text);
+        label.setFont(Theme.uiFont(TEXT_FONT_SIZE));
+        return label;
+    }
+
+    // 키 이름들을 키캡 모양으로 나란히 (화면용 글자: LEFT → ←)
+    private HBox createKeycaps(String... keyNames) {
+        HBox keys = new HBox(KEY_GAP);
+        keys.setAlignment(Pos.CENTER_LEFT);
+        for (String keyName : keyNames) {
+            Label keycap = new Label(KeyNames.display(keyName));
+            keycap.getStyleClass().add(SettingsRow.KEYCAP_STYLE_CLASS);
+            keys.getChildren().add(keycap);
+        }
+        return keys;
+    }
+    // AI-assisted code end
 }
 // AI-assisted code end

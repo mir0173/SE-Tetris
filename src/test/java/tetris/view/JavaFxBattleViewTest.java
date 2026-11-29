@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import javafx.application.Platform;
@@ -406,6 +407,52 @@ class JavaFxBattleViewTest {
             assertEquals("1P 승리 · 게임오버 (1P 1200 : 2P 800)", result.getText());
         });
     }
+
+    // AI-assisted code start (redesign) 결과 카드
+    @ParameterizedTest
+    @CsvSource({
+            "PLAYER_ONE, 1P WIN, player-name-first",
+            "PLAYER_TWO, 2P WIN, player-name-second",
+            "DRAW, DRAW, ''"
+    })
+    void showResultCardOverBoardsWithWinnerTitle(MatchResult.Winner winner, String title, String colorClass)
+            throws Exception {
+        runOnFxThread(() -> {
+            // given: 결과 전에는 카드가 숨겨져 있다
+            Fixture fixture = new Fixture(GameSettings.defaults());
+            Node overlay = fixture.view.getScene().lookup("#battle-result-overlay");
+            assertFalse(overlay.isVisible());
+
+            // when
+            fixture.view.renderResult(new MatchResult(winner, MatchResult.EndReason.GAME_OVER, 500, 500));
+
+            // then: 카드가 보이고, 제목은 승자(색은 그 플레이어 색, 무승부는 기본 색)
+            assertTrue(overlay.isVisible());
+            Label resultTitle = label(fixture, "battle-result-title");
+            assertEquals(title, resultTitle.getText());
+            if (colorClass.isEmpty()) {
+                assertFalse(resultTitle.getStyleClass().contains(JavaFxBattleView.FIRST_NAME_STYLE_CLASS));
+                assertFalse(resultTitle.getStyleClass().contains(JavaFxBattleView.SECOND_NAME_STYLE_CLASS));
+            } else {
+                assertTrue(resultTitle.getStyleClass().contains(colorClass));
+            }
+        });
+    }
+
+    @Test
+    void colorPlayerNamesDifferently() throws Exception {
+        runOnFxThread(() -> {
+            // given / when
+            Fixture fixture = new Fixture(GameSettings.defaults());
+
+            // then: 1P와 2P 이름은 서로 다른 색 (글자 "1P"/"2P"로도 구분)
+            assertTrue(label(fixture, "battle-first-name").getStyleClass()
+                    .contains(JavaFxBattleView.FIRST_NAME_STYLE_CLASS));
+            assertTrue(label(fixture, "battle-second-name").getStyleClass()
+                    .contains(JavaFxBattleView.SECOND_NAME_STYLE_CLASS));
+        });
+    }
+    // AI-assisted code end
 
     @Test
     void showSecondPlayerWinByTimeUp() throws Exception {

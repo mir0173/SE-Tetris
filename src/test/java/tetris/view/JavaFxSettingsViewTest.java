@@ -154,7 +154,7 @@ class JavaFxSettingsViewTest {
     }
 
     @Test
-    void changeWindowSizeWithRightKey() throws Exception {
+    void changeWindowSizeWithRightKeyAndSaveOnEnter() throws Exception {
         runOnFxThread(() -> {
             // given: Enter로 값 바꾸기를 시작한 상태
             JavaFxSettingsView view = createView();
@@ -163,8 +163,14 @@ class JavaFxSettingsViewTest {
             // when
             pressKey(view, KeyCode.RIGHT);
 
-            // then
+            // then: 화면에는 바로 보이지만 아직 알리지(저장하지) 않는다
             assertEquals("화면 크기: 크게", getRowText(view, WINDOW_SIZE_ROW));
+            assertTrue(changes.isEmpty());
+
+            // when: Enter로 확정
+            confirmEditing(view);
+
+            // then: 한 번만 알린다
             assertEquals(1, changes.size());
             assertEquals(WindowSize.LARGE, getLastChange().getWindowSize());
         });
@@ -182,10 +188,11 @@ class JavaFxSettingsViewTest {
             pressKey(view, KeyCode.LEFT);
 
             // then
-            assertEquals(WindowSize.LARGE, getLastChange().getWindowSize());
+            assertEquals("화면 크기: 크게", getRowText(view, WINDOW_SIZE_ROW));
 
-            // when: LARGE -> SMALL
+            // when: LARGE -> SMALL, 확정
             pressKey(view, KeyCode.RIGHT);
+            confirmEditing(view);
 
             // then
             assertEquals(WindowSize.SMALL, getLastChange().getWindowSize());
@@ -205,14 +212,19 @@ class JavaFxSettingsViewTest {
 
             // then
             assertEquals("색맹 모드: 켜짐", getRowText(view, COLOR_BLIND_ROW));
-            assertTrue(getLastChange().isColorBlindMode());
 
             // when
             pressKey(view, KeyCode.LEFT);
 
             // then
             assertEquals("색맹 모드: 꺼짐", getRowText(view, COLOR_BLIND_ROW));
-            assertFalse(getLastChange().isColorBlindMode());
+
+            // when: 다시 켜고 확정
+            pressKey(view, KeyCode.RIGHT);
+            confirmEditing(view);
+
+            // then
+            assertTrue(getLastChange().isColorBlindMode());
         });
     }
 
@@ -225,6 +237,7 @@ class JavaFxSettingsViewTest {
 
             // when
             pressKey(view, KeyCode.RIGHT);
+            confirmEditing(view);
 
             // then
             assertEquals(GameSettings.getDefaultKeyBindings(), getLastChange().getKeyBindings());
@@ -719,12 +732,13 @@ class JavaFxSettingsViewTest {
             startEditing(view);
 
             pressKey(view, KeyCode.LEFT);
-            assertEquals(Difficulty.EASY, getLastChange().getDifficulty());
+            assertEquals("난이도: " + Difficulty.EASY.getDisplayName(), getRowText(view, DIFFICULTY_ROW));
 
             pressKey(view, KeyCode.LEFT);
-            assertEquals(Difficulty.HARD, getLastChange().getDifficulty());
+            assertEquals("난이도: " + Difficulty.HARD.getDisplayName(), getRowText(view, DIFFICULTY_ROW));
 
             pressKey(view, KeyCode.RIGHT);
+            confirmEditing(view);
             assertEquals(Difficulty.EASY, getLastChange().getDifficulty());
         });
     }
@@ -879,11 +893,47 @@ class JavaFxSettingsViewTest {
             // when
             pressKey(view, KeyCode.ESCAPE);
 
-            // then: 바꾸기 전 값으로 되돌리고 알린다. 화면은 닫히지 않는다
-            assertEquals(WindowSize.MEDIUM, getLastChange().getWindowSize());
+            // then: 바꾸기 전 값으로 되돌리고, 아무것도 알리지(저장하지) 않는다. 화면은 닫히지 않는다
+            assertTrue(changes.isEmpty());
             assertEquals("화면 크기: 보통", getRowText(view, WINDOW_SIZE_ROW));
             assertFalse(getRow(view, WINDOW_SIZE_ROW).isEditing());
             assertEquals(0, backCalls);
+        });
+    }
+
+    @Test
+    void notSaveChangedValueUntilConfirmed() throws Exception {
+        runOnFxThread(() -> {
+            // given: Enter로 바꾸기를 시작하고 값을 여러 번 바꾼 상태 (리뷰 지적: 이 상태로 창을 닫으면 저장되던 문제)
+            JavaFxSettingsView view = createView();
+            startEditing(view);
+            pressKey(view, KeyCode.RIGHT);
+            pressKey(view, KeyCode.RIGHT);
+
+            // when / then: 확정 전까지는 한 번도 알리지 않으므로, 창을 닫아도 저장되지 않는다
+            assertEquals("화면 크기: 작게", getRowText(view, WINDOW_SIZE_ROW));
+            assertTrue(changes.isEmpty());
+        });
+    }
+
+    @Test
+    void cancelEditingWhenClickingAnotherRow() throws Exception {
+        runOnFxThread(() -> {
+            // given: 화면 크기를 크게로 바꾸는 중 (확정 전)
+            JavaFxSettingsView view = createView();
+            startEditing(view);
+            pressKey(view, KeyCode.RIGHT);
+
+            // when: 확정하지 않고 색맹 모드 줄을 클릭한다
+            Event.fireEvent(getRow(view, COLOR_BLIND_ROW), new MouseEvent(MouseEvent.MOUSE_CLICKED,
+                    0, 0, 0, 0, MouseButton.PRIMARY, 1, false, false, false, false,
+                    false, false, false, false, false, true, null));
+
+            // then: 화면 크기 바꾸기는 취소되고, 클릭한 색맹 모드만 바뀌어 저장된다
+            assertEquals("화면 크기: 보통", getRowText(view, WINDOW_SIZE_ROW));
+            assertEquals(1, changes.size());
+            assertEquals(WindowSize.MEDIUM, getLastChange().getWindowSize());
+            assertTrue(getLastChange().isColorBlindMode());
         });
     }
 
@@ -934,14 +984,12 @@ class JavaFxSettingsViewTest {
 
             // then
             assertEquals("효과 줄이기: 켜짐", getRowText(view, REDUCED_EFFECTS_ROW));
-            assertTrue(getLastChange().isReducedEffects());
 
             // when
-            pressKey(view, KeyCode.LEFT);
+            confirmEditing(view);
 
             // then
-            assertEquals("효과 줄이기: 꺼짐", getRowText(view, REDUCED_EFFECTS_ROW));
-            assertFalse(getLastChange().isReducedEffects());
+            assertTrue(getLastChange().isReducedEffects());
         });
     }
 
@@ -1133,6 +1181,12 @@ class JavaFxSettingsViewTest {
 
     // Enter를 눌렀다 떼서 값 바꾸기를 시작한다
     private void startEditing(JavaFxSettingsView view) {
+        pressKey(view, KeyCode.ENTER);
+        releaseKey(view, KeyCode.ENTER);
+    }
+
+    // Enter를 눌렀다 떼서 값 바꾸기를 확정한다
+    private void confirmEditing(JavaFxSettingsView view) {
         pressKey(view, KeyCode.ENTER);
         releaseKey(view, KeyCode.ENTER);
     }

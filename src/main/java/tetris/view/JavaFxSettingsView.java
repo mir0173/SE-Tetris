@@ -371,15 +371,17 @@ public class JavaFxSettingsView {
         refreshRows();
     }
 
+    // 확정이면 바뀐 값을 그때 한 번만 알리고(저장), 취소면 알리지 않고 화면만 원래 값으로 돌린다
     private void finishValueEditing(boolean cancel) {
         editingValue = false;
         GameSettings original = settingsBeforeEdit;
         settingsBeforeEdit = null;
-        if (cancel && original != settings) {
-            updateSettings(original);
-        } else {
-            refreshRows();
+        if (cancel) {
+            settings = original;
+        } else if (settings != original) {
+            onChange.accept(settings);
         }
+        refreshRows();
     }
 
     /**
@@ -394,8 +396,9 @@ public class JavaFxSettingsView {
         }
 
         waitingForKey = false;
-        editingValue = false;
-        settingsBeforeEdit = null;
+        if (editingValue) {
+            finishValueEditing(true); // 확정하지 않은 값 바꾸기는 취소한다
+        }
         captureStartKeyHeld = false;
         clearConflict();
 
@@ -481,10 +484,13 @@ public class JavaFxSettingsView {
             .withItemTutorialHidden(settings.isItemTutorialHidden()); // AI-assisted (item tutorial)
     }
 
+    // 값 바꾸기 중(Enter 확정 전)에는 화면에만 보이고 알리지(저장하지) 않는다
     private void updateSettings(GameSettings newSettings) {
         settings = newSettings;
         refreshRows();
-        onChange.accept(settings);
+        if (!editingValue) {
+            onChange.accept(settings);
+        }
     }
 
     private void startKeyCapture(boolean captureKeyHeld) {
