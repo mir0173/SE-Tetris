@@ -376,6 +376,30 @@
     -fx-padding: 2 0 0 0;
 }
 
+/* ---------- 대전 화면: 플레이어 이름 색, 남은 시간 칸, 결과 카드 ---------- */
+.player-name-first {
+    -fx-text-fill: #1f5fd6;
+}
+
+.player-name-second {
+    -fx-text-fill: #e0442c;
+}
+
+.battle-pill {
+    -fx-padding: 2 14 2 14;
+    -fx-background-color: #ffffff;
+    -fx-border-color: #14243d;
+    -fx-border-width: 1.5;
+    -fx-text-fill: #14243d;
+}
+
+.result-card {
+    -fx-padding: 18 26 20 22;
+    /* 오른쪽 아래로 4px 어긋난 먹 그림자 (일시정지 카드와 같은 모양) */
+    -fx-background-color: #14243d, #14243d, #ffffff;
+    -fx-background-insets: 4 0 0 4, 0 4 4 0, 1.5 5.5 5.5 1.5;
+}
+
 /* 키보드로 고른 버튼(설정 화면의 "메뉴로" 등)은 포커스 버튼과 같게 칠한다 */
 .button.selected {
     -fx-background-color: #14243d;
