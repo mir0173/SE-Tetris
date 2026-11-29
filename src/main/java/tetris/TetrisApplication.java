@@ -120,13 +120,15 @@ public class TetrisApplication extends Application {
                 showError(stage, "중복된 키 설정이 있습니다. 기본 키 설정을 사용합니다.");
                 loadedSettings = new GameSettings(loadedSettings.getWindowSize(), GameSettings.getDefaultKeyBindings(),
                         loadedSettings.isColorBlindMode(), loadedSettings.getDifficulty(),
-                        loadedSettings.getBattleKeyBindings(), loadedSettings.isReducedEffects());
+                        loadedSettings.getBattleKeyBindings(), loadedSettings.isReducedEffects())
+                        .withItemTutorialHidden(loadedSettings.isItemTutorialHidden()); // AI-assisted (item tutorial)
             }
             if (loadedSettings.getBattleKeyBindings().hasDuplicate()) {
                 showError(stage, "중복된 대전 키 설정이 있습니다. 기본 대전 키 설정을 사용합니다.");
                 loadedSettings = new GameSettings(loadedSettings.getWindowSize(), loadedSettings.getKeyBindings(),
                         loadedSettings.isColorBlindMode(), loadedSettings.getDifficulty(),
-                        BattleKeyBindings.defaults(), loadedSettings.isReducedEffects());
+                        BattleKeyBindings.defaults(), loadedSettings.isReducedEffects())
+                        .withItemTutorialHidden(loadedSettings.isItemTutorialHidden()); // AI-assisted (item tutorial)
             }
             return loadedSettings;
             // AI-assisted code end

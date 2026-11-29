@@ -28,6 +28,7 @@ public class GameSettings {
     private final Difficulty difficulty;
     private final BattleKeyBindings battleKeyBindings; // AI-assisted (T17)
     private final boolean reducedEffects; // AI-assisted (redesign) 흔들림·낙하 장식 같은 연출을 줄인다
+    private final boolean itemTutorialHidden; // AI-assisted (item tutorial) 1인 아이템 모드 시작 전 안내를 건너뛴다
 
     // AI-assisted code start
     /** 대전 키는 기본값을 쓴다 (대전 키가 생기기 전부터 쓰던 생성자) */
@@ -43,6 +44,13 @@ public class GameSettings {
 
     public GameSettings(WindowSize windowSize, Map<GameCommand, String> keyBindings, boolean colorBlindMode,
             Difficulty difficulty, BattleKeyBindings battleKeyBindings, boolean reducedEffects) {
+        this(windowSize, keyBindings, colorBlindMode, difficulty, battleKeyBindings, reducedEffects, false);
+    }
+
+    // AI-assisted (item tutorial) 모든 값을 받는 생성자. 밖에서는 withItemTutorialHidden으로 바꾼다
+    private GameSettings(WindowSize windowSize, Map<GameCommand, String> keyBindings, boolean colorBlindMode,
+            Difficulty difficulty, BattleKeyBindings battleKeyBindings, boolean reducedEffects,
+            boolean itemTutorialHidden) {
         if (difficulty == null) {
             throw new NullPointerException("null difficulty");
         }
@@ -55,6 +63,7 @@ public class GameSettings {
         this.difficulty = difficulty;
         this.battleKeyBindings = battleKeyBindings;
         this.reducedEffects = reducedEffects;
+        this.itemTutorialHidden = itemTutorialHidden;
     }
     // AI-assisted code end
 
@@ -100,5 +109,17 @@ public class GameSettings {
     public boolean isReducedEffects() {
         return reducedEffects;
     }
+
+    // AI-assisted code start (item tutorial)
+    public boolean isItemTutorialHidden() {
+        return itemTutorialHidden;
+    }
+
+    /** 아이템 안내 다시 보지 않기만 바꾼 새 설정을 만든다 (다른 값은 그대로) */
+    public GameSettings withItemTutorialHidden(boolean hidden) {
+        return new GameSettings(windowSize, keyBindings, colorBlindMode, difficulty, battleKeyBindings,
+                reducedEffects, hidden);
+    }
+    // AI-assisted code end
     // AI-assisted code end
 }

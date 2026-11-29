@@ -378,7 +378,8 @@ public class JavaFxBattleKeySettingsView {
     private void updateBattleKeys(BattleKeyBindings battleKeys) {
         settings = new GameSettings(settings.getWindowSize(), settings.getKeyBindings(),
                 settings.isColorBlindMode(), settings.getDifficulty(), battleKeys,
-                settings.isReducedEffects());
+                settings.isReducedEffects())
+                .withItemTutorialHidden(settings.isItemTutorialHidden()); // AI-assisted (item tutorial)
         refreshRows();
         onChange.accept(settings);
     }

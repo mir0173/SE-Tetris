@@ -477,7 +477,8 @@ public class JavaFxSettingsView {
     private GameSettings copySettings(WindowSize windowSize, Map<GameCommand, String> keyBindings,
             boolean colorBlindMode, Difficulty difficulty, boolean reducedEffects) {
         return new GameSettings(windowSize, keyBindings, colorBlindMode, difficulty,
-            settings.getBattleKeyBindings(), reducedEffects);
+            settings.getBattleKeyBindings(), reducedEffects)
+            .withItemTutorialHidden(settings.isItemTutorialHidden()); // AI-assisted (item tutorial)
     }
 
     private void updateSettings(GameSettings newSettings) {

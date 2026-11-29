@@ -153,6 +153,35 @@ class GameSettingsTest {
         assertEquals(Difficulty.EASY, settings.getDifficulty());
     }
 
+    // AI-assisted code start (item tutorial)
+    @Test
+    void showItemTutorialByDefault() {
+        // given / when
+        GameSettings settings = GameSettings.defaults();
+
+        // then: 처음에는 아이템 모드 시작 전에 안내를 보여 준다
+        assertFalse(settings.isItemTutorialHidden());
+    }
+
+    @Test
+    void hideItemTutorialWithoutChangingOtherSettings() {
+        // given
+        GameSettings settings = new GameSettings(WindowSize.LARGE, GameSettings.getDefaultKeyBindings(), true,
+                Difficulty.HARD, BattleKeyBindings.defaults(), true);
+
+        // when
+        GameSettings hidden = settings.withItemTutorialHidden(true);
+
+        // then
+        assertTrue(hidden.isItemTutorialHidden());
+        assertEquals(WindowSize.LARGE, hidden.getWindowSize());
+        assertTrue(hidden.isColorBlindMode());
+        assertEquals(Difficulty.HARD, hidden.getDifficulty());
+        assertTrue(hidden.isReducedEffects());
+        assertFalse(settings.isItemTutorialHidden()); // 원래 설정은 그대로 (불변)
+    }
+    // AI-assisted code end
+
     private static void assertSameBattleKeys(BattleKeyBindings expected, BattleKeyBindings actual) {
         assertEquals(expected.getFirstPlayerKeys(), actual.getFirstPlayerKeys());
         assertEquals(expected.getSecondPlayerKeys(), actual.getSecondPlayerKeys());
