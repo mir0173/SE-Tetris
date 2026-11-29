@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
+import javafx.animation.PauseTransition;
 import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -70,6 +71,8 @@ public class JavaFxGameView implements GameView {
     private static final double POPUP_MILLIS = 700; // 얻은 점수 팝업이 떠올라 사라지는 시간
     private static final double POPUP_RISE = 36;
     private static final double POPUP_FONT_SIZE = 26;
+    private static final double ATTACK_FLASH_MILLIS = 700; // 공격 받았을 때 ATTACK 칸이 빨갛게 보이는 시간
+    static final String ATTACK_FLASH_STYLE_CLASS = "attack-flash";
     private static final double PREVIEW_CELL_RATIO = 0.6;
     private static final int SPAWN_ROTATION = 0;
     private static final int GARBAGE_PREVIEW_ROWS = 10; // 넘어온 줄은 최대 10줄까지 대기한다
@@ -107,6 +110,9 @@ public class JavaFxGameView implements GameView {
     private ParallelTransition popupAnimation; // AI-assisted (redesign)
     private GameStatus lastStatus; // AI-assisted (redesign) 바로 전 그림의 상태 (줄 삭제 시작·끝을 알아내려고)
     private long scoreBeforeClear; // AI-assisted (redesign)
+    private VBox garbagePanel; // AI-assisted (redesign) ATTACK 칸 (대전 화면에서만 보임)
+    private PauseTransition attackFlash; // AI-assisted (redesign)
+    private int lastPendingRows; // AI-assisted (redesign)
     private boolean puyoKeysApplied;
     private Parent content;
     private Label keyHelpLabel;
@@ -163,6 +169,7 @@ public class JavaFxGameView implements GameView {
             List<int[]> pendingRows = snapshot.getPendingGarbageRows();
             drawGarbagePreview(pendingRows);
             garbageCountLabel.setText("넘어온 줄: " + pendingRows.size());
+            flashWhenAttacked(pendingRows.size()); // AI-assisted (redesign)
             PieceType nextPiece = snapshot.getNextPieces().isEmpty() ? null : snapshot.getNextPieces().getFirst();
             drawPreview(nextCanvas, nextPiece, snapshot.getNextPieceItem());
             drawPreview(holdCanvas, snapshot.getHeldPiece(), snapshot.getHeldPieceItem());
@@ -209,6 +216,24 @@ public class JavaFxGameView implements GameView {
             scorePopup.setVisible(true);
             popupAnimation.playFromStart();
         }
+    }
+
+    /** 공격 받은 표시(ATTACK 칸 빨간 테두리)가 지금 켜져 있는지 (테스트용) */
+    boolean isAttackFlashing() {
+        return garbagePanel.getStyleClass().contains(ATTACK_FLASH_STYLE_CLASS);
+    }
+
+    // 넘어온 줄이 늘어나면(상대가 공격하면) ATTACK 칸을 잠깐 빨갛게 표시한다
+    private void flashWhenAttacked(int pendingRows) {
+        boolean attacked = pendingRows > lastPendingRows;
+        lastPendingRows = pendingRows;
+        if (!attacked || !effectsEnabled) {
+            return;
+        }
+        if (!garbagePanel.getStyleClass().contains(ATTACK_FLASH_STYLE_CLASS)) {
+            garbagePanel.getStyleClass().add(ATTACK_FLASH_STYLE_CLASS);
+        }
+        attackFlash.playFromStart();
     }
 
     private void createLineClearEffects(Node board) {
@@ -326,7 +351,9 @@ public class JavaFxGameView implements GameView {
         chainPanel.setId("puyo-chain"); // 뿌요에서만 보이는 연쇄 칸
         VBox scorePanel = createPanel("SCORE", scoreLabel);
         VBox speedPanel = createPanel("SPEED", intervalLabel);
-        VBox garbagePanel = createPanel("ATTACK", garbageCanvas, garbageCountLabel);
+        garbagePanel = createPanel("ATTACK", garbageCanvas, garbageCountLabel);
+        attackFlash = new PauseTransition(Duration.millis(ATTACK_FLASH_MILLIS)); // AI-assisted (redesign)
+        attackFlash.setOnFinished(event -> garbagePanel.getStyleClass().remove(ATTACK_FLASH_STYLE_CLASS));
 
         boolean showGarbage = !attachToStage; // 공격 줄은 대전 화면(embedded)에서만 받는다
         garbagePanel.setVisible(showGarbage);

@@ -222,6 +222,46 @@ class JavaFxGameViewTest {
         });
     }
 
+    @Test
+    void flashAttackPanelWhenGarbageArrives() throws Exception {
+        runOnFxThread(() -> {
+            // given: 대전 화면 부품, 넘어온 줄 없음
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(garbageSnapshot(0));
+            assertFalse(view.isAttackFlashing());
+
+            // when: 상대가 2줄을 보낸다
+            view.render(garbageSnapshot(2));
+
+            // then
+            assertTrue(view.isAttackFlashing());
+        });
+    }
+
+    @Test
+    void notFlashAttackPanelWhenEffectsAreReduced() throws Exception {
+        runOnFxThread(() -> {
+            // given / when: 효과 줄이기를 켠 대전 화면 부품에 공격이 들어온다
+            JavaFxGameView reduced = JavaFxGameView.createEmbedded(new GameSettings(WindowSize.MEDIUM,
+                    GameSettings.getDefaultKeyBindings(), false, Difficulty.NORMAL,
+                    tetris.settings.BattleKeyBindings.defaults(), true));
+            reduced.render(garbageSnapshot(0));
+            reduced.render(garbageSnapshot(2));
+
+            // then: 효과 줄이기면 공격을 받아도 표시하지 않는다
+            assertFalse(reduced.isAttackFlashing());
+        });
+    }
+
+    private static GameSnapshot garbageSnapshot(int pendingRows) {
+        List<int[]> rows = new ArrayList<>();
+        for (int i = 0; i < pendingRows; i++) {
+            rows.add(new int[BOARD_COLUMNS]);
+        }
+        return new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.I), null, 0L,
+                GameStatus.PLAYING, 1_000L, null, null, List.of(), Map.of(), rows);
+    }
+
     private static GameSnapshot effectSnapshot(long score, GameStatus status) {
         List<Integer> clearing = status == GameStatus.CLEARING ? List.of(BOARD_ROWS - 1) : List.of();
         return new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.I), null, score, status,

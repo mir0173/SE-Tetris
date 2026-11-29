@@ -152,6 +152,12 @@
     -fx-background-insets: 0, 1.5;
 }
 
+/* 상대가 줄을 보냈을 때 ATTACK 칸을 잠깐 빨간 테두리로 */
+.game-panel.attack-flash {
+    -fx-background-color: #e0442c, #fff3f1;
+    -fx-background-insets: 0, 3;
+}
+
 .game-panel-title {
     -fx-text-fill: #5f7491;
 }
