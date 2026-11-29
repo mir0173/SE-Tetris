@@ -185,6 +185,13 @@
     -fx-background-color: #e0442c, #ffffff;
 }
 
+/* 뿌요 연쇄: 파란 펜 + 반대쪽으로 기울여 SINGLE 같은 줄 이름과 구분 */
+.score-popup.chain {
+    -fx-text-fill: #1f5fd6;
+    -fx-background-color: #1f5fd6, #e8f0ff;
+    -fx-rotate: 4;
+}
+
 .pause-shade {
     -fx-background-color: rgba(233, 240, 247, 0.62);
 }

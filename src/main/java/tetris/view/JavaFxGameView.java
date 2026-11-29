@@ -76,6 +76,7 @@ public class JavaFxGameView implements GameView {
     private static final int MIN_SHAKE_SIZE = 2; // 2줄(뿌요는 2연쇄) 이상일 때만 흔든다
     private static final int TETRIS_LINES = 4;
     static final String TETRIS_POPUP_STYLE_CLASS = "tetris";
+    static final String CHAIN_POPUP_STYLE_CLASS = "chain"; // AI-assisted (redesign) 뿌요 연쇄는 파란 펜으로
     private static final double ATTACK_FLASH_MILLIS = 700; // 공격 받았을 때 ATTACK 칸이 빨갛게 보이는 시간
     static final String ATTACK_FLASH_STYLE_CLASS = "attack-flash";
     private static final double GAME_OVER_SATURATION = -1; // 게임 오버 보드는 색을 빼서 회색으로
@@ -120,6 +121,7 @@ public class JavaFxGameView implements GameView {
     private TranslateTransition boardShake; // AI-assisted (redesign)
     private ParallelTransition popupAnimation; // AI-assisted (redesign)
     private GameStatus lastStatus; // AI-assisted (redesign) 바로 전 그림의 상태 (줄 삭제 시작·끝을 알아내려고)
+    private int lastChain; // AI-assisted (redesign) 바로 전 그림의 뿌요 연쇄 수 (연쇄가 이어지는 것을 알아내려고)
     private VBox garbagePanel; // AI-assisted (redesign) ATTACK 칸 (대전 화면에서만 보임)
     private PauseTransition attackFlash; // AI-assisted (redesign)
     private int lastPendingRows; // AI-assisted (redesign)
@@ -208,24 +210,34 @@ public class JavaFxGameView implements GameView {
 
     /**
      * 줄 삭제가 시작되면 지운 줄 수의 이름(SINGLE·DOUBLE·TRIPLE·TETRIS)을 보드 위에 띄우고,
-     * 2줄 이상이면 보드를 짧게 흔든다. 뿌요는 2연쇄 이상이면 "N CHAIN"을 띄우고 흔든다.
+     * 2줄 이상이면 보드를 짧게 흔든다. 뿌요는 연쇄 수가 늘 때마다(2연쇄부터) "N CHAIN"을 띄우고 흔든다.
+     * 뿌요는 연쇄가 끝날 때까지 삭제 상태가 이어지므로, 상태가 아니라 연쇄 수가 늘었는지로 알아낸다.
      * 그림만 바꾸며 게임 진행(시간·점수)에는 영향이 없다. 효과 줄이기를 켜면 하지 않는다.
      */
     private void playLineClearEffects(GameSnapshot snapshot) {
         GameStatus status = snapshot.getStatus();
-        boolean clearStarted = status == GameStatus.CLEARING && lastStatus != GameStatus.CLEARING;
+        if (status == GameStatus.PAUSED) {
+            return; // 삭제 중에 멈췄다가 이어 가도 같은 연출을 다시 띄우지 않는다
+        }
+        PuyoDisplay puyo = snapshot.getPuyo();
+        boolean clearing = status == GameStatus.CLEARING;
+        boolean clearStarted = puyo == null
+                ? clearing && lastStatus != GameStatus.CLEARING
+                : clearing && puyo.chain() > lastChain;
         lastStatus = status;
+        lastChain = puyo == null ? 0 : puyo.chain();
         if (!clearStarted || !effectsEnabled) {
             return;
         }
 
-        PuyoDisplay puyo = snapshot.getPuyo();
         int size = puyo == null ? snapshot.getClearingRows().size() : puyo.chain();
         String name = puyo == null ? findClearName(size) : size >= MIN_SHAKE_SIZE ? size + " CHAIN" : null;
         if (name != null) {
             scorePopup.setText(name);
-            scorePopup.getStyleClass().remove(TETRIS_POPUP_STYLE_CLASS);
-            if (puyo == null && size >= TETRIS_LINES) {
+            scorePopup.getStyleClass().removeAll(TETRIS_POPUP_STYLE_CLASS, CHAIN_POPUP_STYLE_CLASS);
+            if (puyo != null) {
+                scorePopup.getStyleClass().add(CHAIN_POPUP_STYLE_CLASS); // 연쇄는 파란 펜 (줄 이름과 구분)
+            } else if (size >= TETRIS_LINES) {
                 scorePopup.getStyleClass().add(TETRIS_POPUP_STYLE_CLASS); // 4줄은 빨간 펜으로 강조
             }
             scorePopup.setVisible(true);

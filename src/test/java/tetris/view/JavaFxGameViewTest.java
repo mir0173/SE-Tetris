@@ -45,6 +45,9 @@ import tetris.model.GameStatus;
 import tetris.model.PieceType;
 import tetris.model.Difficulty;
 import tetris.model.GameCommand;
+import tetris.model.GameKind;
+import tetris.model.Position;
+import tetris.model.PuyoDisplay;
 
 import tetris.settings.GameSettings;
 import tetris.settings.WindowSize;
@@ -259,6 +262,89 @@ class JavaFxGameViewTest {
             ColorAdjust grey = assertInstanceOf(ColorAdjust.class, board.getEffect());
             assertEquals(-1, grey.getSaturation(), 0.001);
         });
+    }
+
+    @Test
+    void popUpAndShakeForEveryChainStepFromTwo() throws Exception {
+        runOnFxThread(() -> {
+            // given: 뿌요 게임, 연쇄 없음
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(puyoSnapshot(GameStatus.PLAYING, 0));
+            Label popup = (Label) view.getContent().lookup("#score-popup");
+
+            // when: 1연쇄 (삭제 상태가 시작된다)
+            view.render(puyoSnapshot(GameStatus.CLEARING, 1));
+
+            // then: 1연쇄는 팝업도 흔들림도 없다
+            assertFalse(popup.isVisible());
+            assertFalse(view.isBoardShaking());
+
+            // when: 삭제 상태가 끝나지 않은 채로 2연쇄, 3연쇄가 이어진다
+            view.render(puyoSnapshot(GameStatus.CLEARING, 2));
+
+            // then: 연쇄 수가 늘 때마다 팝업과 흔들림
+            assertTrue(popup.isVisible());
+            assertEquals("2 CHAIN", popup.getText());
+            assertTrue(view.isBoardShaking());
+
+            view.render(puyoSnapshot(GameStatus.CLEARING, 3));
+            assertEquals("3 CHAIN", popup.getText());
+            assertTrue(view.isBoardShaking());
+        });
+    }
+
+    @Test
+    void drawChainPopupDifferentlyFromLineClearNames() throws Exception {
+        runOnFxThread(() -> {
+            // given: 테트리스에서 4줄(TETRIS)을 지운 적이 있는 화면
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(clearingSnapshot(4));
+            Label popup = (Label) view.getContent().lookup("#score-popup");
+
+            // when: 뿌요 2연쇄
+            view.render(puyoSnapshot(GameStatus.PLAYING, 0));
+            view.render(puyoSnapshot(GameStatus.CLEARING, 1));
+            view.render(puyoSnapshot(GameStatus.CLEARING, 2));
+
+            // then: 연쇄 전용 모양, TETRIS 강조는 남지 않는다
+            assertTrue(popup.getStyleClass().contains(JavaFxGameView.CHAIN_POPUP_STYLE_CLASS));
+            assertFalse(popup.getStyleClass().contains(JavaFxGameView.TETRIS_POPUP_STYLE_CLASS));
+
+            // when: 다시 테트리스 1줄
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(clearingSnapshot(1));
+
+            // then: 줄 이름에는 연쇄 모양이 남지 않는다
+            assertEquals("SINGLE", popup.getText());
+            assertFalse(popup.getStyleClass().contains(JavaFxGameView.CHAIN_POPUP_STYLE_CLASS));
+        });
+    }
+
+    @Test
+    void notReplayClearEffectAfterResumingFromPause() throws Exception {
+        runOnFxThread(() -> {
+            // given: 2줄 삭제 연출이 나온 뒤 끝날 때까지 기다린 상태
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            view.render(clearingSnapshot(2));
+            Label popup = (Label) view.getContent().lookup("#score-popup");
+            popup.setVisible(false);
+
+            // when: 삭제 중에 일시정지했다가 다시 이어 간다
+            view.render(effectSnapshot(100L, GameStatus.PAUSED));
+            view.render(clearingSnapshot(2));
+
+            // then: 같은 삭제의 팝업을 다시 띄우지 않는다
+            assertFalse(popup.isVisible());
+        });
+    }
+
+    private static GameSnapshot puyoSnapshot(GameStatus status, int chain) {
+        int[][] cells = new int[GameKind.PUYO.height()][GameKind.PUYO.width()];
+        java.util.Set<Position> clearing = status == GameStatus.CLEARING
+                ? java.util.Set.of(new Position(GameKind.PUYO.height() - 1, 0)) : java.util.Set.of();
+        return GameSnapshot.puyo(cells, 0L, status, 1_000L, new PuyoDisplay(List.of(), clearing, chain, 0));
     }
 
     private static GameSnapshot garbageSnapshot(int pendingRows) {
