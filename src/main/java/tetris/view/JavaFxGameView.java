@@ -72,6 +72,7 @@ public class JavaFxGameView implements GameView {
     private static final double POPUP_MILLIS = 700; // 얻은 점수 팝업이 떠올라 사라지는 시간
     private static final double POPUP_RISE = 36;
     private static final double POPUP_FONT_SIZE = 26;
+    private static final int MIN_SHAKE_SIZE = 2; // 2줄(뿌요는 2연쇄) 이상일 때만 흔든다
     private static final double ATTACK_FLASH_MILLIS = 700; // 공격 받았을 때 ATTACK 칸이 빨갛게 보이는 시간
     static final String ATTACK_FLASH_STYLE_CLASS = "attack-flash";
     private static final double GAME_OVER_SATURATION = -1; // 게임 오버 보드는 색을 빼서 회색으로
@@ -100,7 +101,7 @@ public class JavaFxGameView implements GameView {
     private final Label pauseLabel = new Label();
     private final Label garbageCountLabel = new Label("넘어온 줄: 0"); // AI-assisted (T17)
     private final Region pauseShade = new Region(); // AI-assisted (redesign) 일시정지 때 보드를 덮는 반투명 종이
-    private final Label scorePopup = new Label(); // AI-assisted (redesign) 줄 삭제로 얻은 점수 "+N"
+    private final Label scorePopup = new Label(); // AI-assisted (redesign) 지운 줄 이름 (DOUBLE, TETRIS 등)
     private final boolean effectsEnabled; // AI-assisted (redesign) 설정의 효과 줄이기가 꺼져 있으면 true
     private final KeyHintBar keyHints = new KeyHintBar(); // AI-assisted (redesign) 1인 게임 화면 아래 키 안내
 
@@ -111,7 +112,6 @@ public class JavaFxGameView implements GameView {
     private TranslateTransition boardShake; // AI-assisted (redesign)
     private ParallelTransition popupAnimation; // AI-assisted (redesign)
     private GameStatus lastStatus; // AI-assisted (redesign) 바로 전 그림의 상태 (줄 삭제 시작·끝을 알아내려고)
-    private long scoreBeforeClear; // AI-assisted (redesign)
     private VBox garbagePanel; // AI-assisted (redesign) ATTACK 칸 (대전 화면에서만 보임)
     private PauseTransition attackFlash; // AI-assisted (redesign)
     private int lastPendingRows; // AI-assisted (redesign)
@@ -198,28 +198,40 @@ public class JavaFxGameView implements GameView {
     }
 
     /**
-     * 줄 삭제가 시작되면 보드를 짧게 흔들고, 삭제가 끝나 점수가 오르면 얻은 점수를 보드 위에 띄운다.
+     * 줄 삭제가 시작되면 지운 줄 수의 이름(SINGLE·DOUBLE·TRIPLE·TETRIS)을 보드 위에 띄우고,
+     * 2줄 이상이면 보드를 짧게 흔든다. 뿌요는 2연쇄 이상이면 "N CHAIN"을 띄우고 흔든다.
      * 그림만 바꾸며 게임 진행(시간·점수)에는 영향이 없다. 효과 줄이기를 켜면 하지 않는다.
      */
     private void playLineClearEffects(GameSnapshot snapshot) {
         GameStatus status = snapshot.getStatus();
         boolean clearStarted = status == GameStatus.CLEARING && lastStatus != GameStatus.CLEARING;
-        boolean clearFinished = lastStatus == GameStatus.CLEARING && status != GameStatus.CLEARING;
-        if (clearStarted) {
-            scoreBeforeClear = snapshot.getScore();
-        }
         lastStatus = status;
-        if (!effectsEnabled) {
+        if (!clearStarted || !effectsEnabled) {
             return;
         }
-        if (clearStarted) {
-            boardShake.playFromStart();
-        }
-        if (clearFinished && snapshot.getScore() > scoreBeforeClear) {
-            scorePopup.setText("+" + (snapshot.getScore() - scoreBeforeClear));
+
+        PuyoDisplay puyo = snapshot.getPuyo();
+        int size = puyo == null ? snapshot.getClearingRows().size() : puyo.chain();
+        String name = puyo == null ? findClearName(size) : size >= MIN_SHAKE_SIZE ? size + " CHAIN" : null;
+        if (name != null) {
+            scorePopup.setText(name);
             scorePopup.setVisible(true);
             popupAnimation.playFromStart();
         }
+        if (size >= MIN_SHAKE_SIZE) {
+            boardShake.playFromStart();
+        }
+    }
+
+    // 한 번에 지운 줄 수의 이름 (4줄 이상은 TETRIS)
+    static String findClearName(int lines) {
+        return switch (lines) {
+            case 0 -> null;
+            case 1 -> "SINGLE";
+            case 2 -> "DOUBLE";
+            case 3 -> "TRIPLE";
+            default -> "TETRIS";
+        };
     }
 
     /** 공격 받은 표시(ATTACK 칸 빨간 테두리)가 지금 켜져 있는지 (테스트용) */

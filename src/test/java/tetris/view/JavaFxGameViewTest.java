@@ -156,37 +156,22 @@ class JavaFxGameViewTest {
     }
 
     // AI-assisted code start (redesign) 연출: 줄 삭제 흔들림, 점수 팝업 (효과 줄이기면 없음)
-    @Test
-    void shakeBoardWhenLinesStartClearing() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"1, SINGLE, false", "2, DOUBLE, true", "3, TRIPLE, true", "4, TETRIS, true"})
+    void popUpClearNameAndShakeOnlyForTwoOrMoreLines(int lines, String name, boolean shaking) throws Exception {
         runOnFxThread(() -> {
             // given
             JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
             view.render(effectSnapshot(100L, GameStatus.PLAYING));
-            assertFalse(view.isBoardShaking());
 
             // when: 줄이 꽉 차서 삭제 연출이 시작된다
-            view.render(effectSnapshot(100L, GameStatus.CLEARING));
+            view.render(clearingSnapshot(lines));
 
-            // then
-            assertTrue(view.isBoardShaking());
-        });
-    }
-
-    @Test
-    void popUpPointsGainedByLineClear() throws Exception {
-        runOnFxThread(() -> {
-            // given: 줄 삭제 연출 중 (점수 100)
-            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
-            view.render(effectSnapshot(100L, GameStatus.PLAYING));
-            view.render(effectSnapshot(100L, GameStatus.CLEARING));
-
-            // when: 삭제가 끝나 점수가 400이 된다
-            view.render(effectSnapshot(400L, GameStatus.PLAYING));
-
-            // then: 얻은 점수를 보드 위에 잠깐 띄운다
+            // then: 지운 줄 수의 이름을 띄우고, 2줄 이상일 때만 흔든다
             Label popup = (Label) view.getContent().lookup("#score-popup");
             assertTrue(popup.isVisible());
-            assertEquals("+300", popup.getText());
+            assertEquals(name, popup.getText());
+            assertEquals(shaking, view.isBoardShaking());
         });
     }
 
@@ -200,8 +185,8 @@ class JavaFxGameViewTest {
 
             // when
             view.render(effectSnapshot(100L, GameStatus.PLAYING));
-            view.render(effectSnapshot(100L, GameStatus.CLEARING));
-            view.render(effectSnapshot(400L, GameStatus.PLAYING));
+            view.render(clearingSnapshot(4));
+            view.render(effectSnapshot(900L, GameStatus.PLAYING));
 
             // then: 점수 칸은 그대로 바뀌지만 연출은 없다
             assertFalse(view.isBoardShaking());
@@ -281,6 +266,15 @@ class JavaFxGameViewTest {
         }
         return new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.I), null, 0L,
                 GameStatus.PLAYING, 1_000L, null, null, List.of(), Map.of(), rows);
+    }
+
+    private static GameSnapshot clearingSnapshot(int lines) {
+        List<Integer> clearing = new ArrayList<>();
+        for (int i = 0; i < lines; i++) {
+            clearing.add(BOARD_ROWS - 1 - i);
+        }
+        return new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.I), null, 100L,
+                GameStatus.CLEARING, 1_000L, null, null, clearing, Map.of(), List.of());
     }
 
     private static GameSnapshot effectSnapshot(long score, GameStatus status) {
