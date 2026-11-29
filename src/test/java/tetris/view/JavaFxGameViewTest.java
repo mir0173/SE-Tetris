@@ -3,6 +3,8 @@ package tetris.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -27,6 +29,7 @@ import javafx.event.Event;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.canvas.Canvas;
+import javafx.scene.effect.ColorAdjust;
 import javafx.scene.control.Label;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
@@ -250,6 +253,24 @@ class JavaFxGameViewTest {
 
             // then: 효과 줄이기면 공격을 받아도 표시하지 않는다
             assertFalse(reduced.isAttackFlashing());
+        });
+    }
+
+    @Test
+    void greyOutBoardOnGameOver() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            Canvas board = (Canvas) view.getContent().lookup("#game-board");
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+            assertNull(board.getEffect());
+
+            // when
+            view.render(effectSnapshot(100L, GameStatus.GAMEOVER));
+
+            // then: 색을 뺀 회색 보드 (대전에서는 진 쪽을 한눈에 구분)
+            ColorAdjust grey = assertInstanceOf(ColorAdjust.class, board.getEffect());
+            assertEquals(-1, grey.getSaturation(), 0.001);
         });
     }
 

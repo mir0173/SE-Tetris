@@ -17,6 +17,7 @@ import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Label;
+import javafx.scene.effect.ColorAdjust;
 import javafx.scene.effect.GaussianBlur;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
@@ -73,6 +74,7 @@ public class JavaFxGameView implements GameView {
     private static final double POPUP_FONT_SIZE = 26;
     private static final double ATTACK_FLASH_MILLIS = 700; // 공격 받았을 때 ATTACK 칸이 빨갛게 보이는 시간
     static final String ATTACK_FLASH_STYLE_CLASS = "attack-flash";
+    private static final double GAME_OVER_SATURATION = -1; // 게임 오버 보드는 색을 빼서 회색으로
     private static final double PREVIEW_CELL_RATIO = 0.6;
     private static final int SPAWN_ROTATION = 0;
     private static final int GARBAGE_PREVIEW_ROWS = 10; // 넘어온 줄은 최대 10줄까지 대기한다
@@ -182,7 +184,9 @@ public class JavaFxGameView implements GameView {
         intervalLabel.setText(snapshot.getDropInterval() + "ms");
         boolean paused = snapshot.getStatus() == GameStatus.PAUSED;
         pauseLabel.setVisible(paused);
-        boardCanvas.setEffect(paused ? new GaussianBlur(PAUSE_BLUR_RADIUS * scale) : null);
+        boardCanvas.setEffect(paused ? new GaussianBlur(PAUSE_BLUR_RADIUS * scale)
+                : snapshot.getStatus() == GameStatus.GAMEOVER ? new ColorAdjust(0, GAME_OVER_SATURATION, 0, 0)
+                : null); // 게임 오버면 보드를 회색으로 (대전에서는 진 쪽이 한눈에 보인다)
         playLineClearEffects(snapshot);
         // AI-assisted code end
     }
