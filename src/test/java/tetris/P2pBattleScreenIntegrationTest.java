@@ -425,7 +425,12 @@ class P2pBattleScreenIntegrationTest {
     private static TextField field(Stage stage, String id) { return (TextField) stage.getScene().lookup("#" + id); }
     private static Button button(Stage stage, String id) { return (Button) stage.getScene().lookup("#" + id); }
     private static Label label(Stage stage, String id) { return (Label) stage.getScene().lookup("#" + id); }
-    private static String result(Stage stage) { return label(stage, "p2p-battle-result").getText(); }
+    // AI-assisted code start (p2p result) 결과는 화면에 도장·점수로만 보이고, 승패·이유·점수 설명은 결과 띠의 접근성 설명에 있다
+    private static String result(Stage stage) {
+        Node band = stage.getScene().lookup("#p2p-battle-result");
+        return band == null || band.getAccessibleText() == null ? "" : band.getAccessibleText();
+    }
+    // AI-assisted code end
     private static String timeLeft(Stage stage) { return label(stage, "p2p-battle-time-left").getText(); }
 
     private static long[] scorePair(String result) {
