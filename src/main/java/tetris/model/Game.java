@@ -24,9 +24,13 @@ public class Game implements ControlledGame {
     private static final long DROP_INTERVAL_STEP = 100L;
     private static final long MIN_DROP_INTERVAL = 200L;
     private static final long LINE_CLEAR_BONUS = 100L;
-    private static final long SLOW_DURATION = 10_000L;
+    private static final long SLOW_DURATION = 20_000L;
     private static final long SLOW_MULTIPLIER = 2L;
     private static final int MAX_PENDING_GARBAGE_ROWS = 10; // 대기할 수 있는 공격 줄의 최대 수. 넘치면 아래쪽부터 버린다.
+    // AI-assisted code start (item balance)
+    private static final int SPECIAL_I_ATTACK_LINE_COUNT = 4; // 특수 I로 이 줄 수를 한 번에 지우면 공격 줄을 추가로 보낸다.
+    private static final int SPECIAL_I_EXTRA_ATTACK_COPIES = 1; // 특수 I 테트리스 때 공격 줄을 추가로 보내는 횟수 (1이면 ABCD → ABCDABCD)
+    // AI-assisted code end
 
     private final Board board;
     private final TetrominoGenerator generator;
@@ -743,7 +747,9 @@ public class Game implements ControlledGame {
     }
 
     // 지워질 줄들의 모양을 마지막 블록 칸만 비워 공격 줄로 기록한는 함수
+    // 특수 I로 4줄을 지우면 이번에 기록한 줄을 같은 순서로 한 번 더 기록한다 (ABCD → ABCDABCD)
     private void recordAttackRows(Set<Integer> rowsToClear) {
+        int firstRecordedIndex = pendingAttackRows.size(); // AI-assisted (item balance) 이번 고정의 공격 줄이 시작되는 위치
         Set<Position> lastPieceCells = new HashSet<>(currentPiece.getAbsolutePositions());
         for (int row : rowsToClear) {
             int[] attackRow = new int[board.getWidth()];
@@ -754,6 +760,22 @@ public class Game implements ControlledGame {
             }
             pendingAttackRows.add(attackRow);
         }
+
+        // AI-assisted code start (item balance)
+        // 이전 고정에서 쌓인 줄은 두 배로 하지 않도록, 이번에 기록한 줄만 복사한다.
+        Item item = currentPiece.item();
+        boolean specialITetris = item != null && item.type() == ItemType.SPECIAL_I
+                && rowsToClear.size() == SPECIAL_I_ATTACK_LINE_COUNT;
+        if (specialITetris) {
+            List<int[]> recordedRows = new ArrayList<>(
+                    pendingAttackRows.subList(firstRecordedIndex, pendingAttackRows.size()));
+            for (int copy = 0; copy < SPECIAL_I_EXTRA_ATTACK_COPIES; copy++) {
+                for (int[] recordedRow : recordedRows) {
+                    pendingAttackRows.add(recordedRow.clone());
+                }
+            }
+        }
+        // AI-assisted code end
     }
 
     // 블록이 고정되어 줄 삭제를 기다리는 중이면 true.

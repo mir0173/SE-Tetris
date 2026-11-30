@@ -32,7 +32,7 @@ class GameItemTest {
     private static final int BOTTOM_ROW = BOARD_HEIGHT - 1;
     private static final int WIDE_BOTTOM_ROW = WIDE_BOARD_HEIGHT - 1;
     private static final int DRILL_DROP_INTERVAL = 50;
-    private static final int SLOW_DURATION_MILLISECONDS = 10_000;
+    private static final int SLOW_DURATION_MILLISECONDS = 20_000;
     private static final int HALF_DURATION_DIVISOR = 2;
     private static final int SPAWN_CENTER_DIVISOR = 2;
     private static final int SPECIAL_I_SOFT_DROP_CELLS = 3;
@@ -51,6 +51,10 @@ class GameItemTest {
     private static final int HEAVY_WEIGHT_TOP_ROW_RIGHT_OFFSET = 2;
     private static final int HEAVY_WEIGHT_TOP_ROW_CELL_COUNT = 2;
     private static final int ONE_TICK = 1;
+    private static final int SPECIAL_I_ATTACK_COPIES = 2;
+    private static final int SPECIAL_I_TETRIS_ATTACK_ROWS = TETRIS_LINE_COUNT * SPECIAL_I_ATTACK_COPIES;
+    private static final int MAX_PENDING_GARBAGE_ROWS = 10;
+    private static final int EXISTING_PENDING_GARBAGE_ROWS = 3;
     private static final int HEAVY_WEIGHT_LEFT_COLUMN =
             (WIDE_BOARD_WIDTH - PieceType.HEAVY_WEIGHT.getBoxSize()) / SPAWN_CENTER_DIVISOR;
     private static final int HEAVY_WEIGHT_RIGHT_OUTER_COLUMN =
@@ -132,7 +136,7 @@ class GameItemTest {
         System.out.println("[REQ3-공격] 아이템이 있는 줄도 공격 줄에는 회색 칸만 전달 PASS");
     }
 
-    @Test // S 아이템을 다시 부수면 속도 저하 시간이 10초로 재시작되는지 확인하는 테스트
+    @Test // S 아이템을 다시 부수면 속도 저하 시간이 20초로 재시작되는지 확인하는 테스트
     void restartSlowDurationWhenSlowIsDestroyedAgain() {
         // given: 첫 S는 떨어지는 블록으로 준비하고, 한 줄 위에 두 번째 S를 둔다.
         GameFixture fixture = itemModeGameWithSlowSequence(ItemType.SLOW);
@@ -160,7 +164,7 @@ class GameItemTest {
         fixture.board().lock(spawnSingleCellAt(BOARD_WIDTH, BOTTOM_ROW, FOURTH_COLUMN));
         hardDropAndFinishClearing(game);
 
-        // then: 첫 발동 시각부터 만료됐을 시점에도 2배 간격을 유지하고, 새 10초가 지나면 복구된다.
+        // then: 첫 발동 시각부터 만료됐을 시점에도 2배 간격을 유지하고, 새 20초가 지나면 복구된다.
         assertEquals(normalInterval * 2, slowedInterval);
         assertEquals(slowedInterval, game.createSnapshot().getDropInterval());
         repeatTick(game, expirationTicks - ONE_TICK);
@@ -168,7 +172,7 @@ class GameItemTest {
         tickAndFinishClearing(game);
         assertEquals(normalInterval, game.createSnapshot().getDropInterval());
         // 위의 모든 assert를 통과했을 시 아래 출력
-        System.out.println("[REQ2-아이템] 속도 저하 재발동 시 10초 재시작 PASS");
+        System.out.println("[REQ2-아이템] 속도 저하 재발동 시 20초 재시작 PASS");
     }
 
     @Test // 홀드에서 특수 I를 꺼낼 때, 직전 블록이 얻은 점수는 2배 대상에 들어가지 않는지 확인하는 테스트
@@ -211,6 +215,90 @@ class GameItemTest {
         assertEquals(SPECIAL_I_SOFT_DROP_CELLS * level, scoreDifference);
         // 위의 모든 assert를 통과했을 시 아래 출력
         System.out.println("[REQ2-아이템] 홀드로 꺼낸 특수 I는 직전 블록 점수를 2배하지 않음 PASS");
+    }
+
+    @Test // 특수 I로 4줄을 지우면 공격 줄이 같은 모양으로 두 번(8줄) 기록되는지 확인하는 테스트
+    void sendSpecialITetrisAttackRowsTwice() {
+        // given: 특수 I가 현재 블록이고 세로 4줄이 준비된 게임에서 이전 공격 줄을 비운다.
+        Game game = prepareTetrisAfterTenLines(GameMode.ITEM, ItemType.SPECIAL_I).game();
+        assertTrue(hasItemCode(game.createSnapshot(), ItemType.SPECIAL_I));
+        game.takeAttackRows();
+
+        // when: 특수 I를 세워 4줄을 한 번에 지운다.
+        game.handleCommand(GameCommand.ROTATE_CLOCKWISE);
+        hardDropAndFinishClearing(game);
+        List<int[]> attackRows = game.takeAttackRows();
+
+        // then: 지운 4줄이 한 번 더 붙어 8줄이 되고, 모든 줄은 특수 I 칸만 비고 나머지는 회색이다.
+        assertEquals(SPECIAL_I_TETRIS_ATTACK_ROWS, attackRows.size());
+        for (int[] row : attackRows) {
+            for (int column = 0; column < BOARD_WIDTH; column++) {
+                int expected = column == VERTICAL_COLUMN ? Board.EMPTY_CELL : Board.GARBAGE_CELL;
+                assertEquals(expected, row[column]);
+            }
+        }
+        // 위의 모든 assert를 통과했을 시 아래 출력
+        System.out.println("[REQ3-공격] 특수 I 4줄 삭제 → 공격 8줄 PASS");
+    }
+
+    @Test // 특수 I 테트리스는 이번에 지운 줄만 두 배로 하고, 일반 I 테트리스는 그대로 4줄인지 확인하는 테스트
+    void doubleOnlyRowsFromSpecialITetris() {
+        // given: 같은 순서로 10줄을 지운 아이템 모드(특수 I)와 일반 모드(일반 I) 게임. 이전 공격 줄은 비우지 않는다.
+        Game specialGame = prepareTetrisAfterTenLines(GameMode.ITEM, ItemType.SPECIAL_I).game();
+        Game normalGame = prepareTetrisAfterTenLines(GameMode.NORMAL, null).game();
+
+        // when: 두 게임 모두 세로 I로 4줄을 지운다.
+        specialGame.handleCommand(GameCommand.ROTATE_CLOCKWISE);
+        normalGame.handleCommand(GameCommand.ROTATE_CLOCKWISE);
+        hardDropAndFinishClearing(specialGame);
+        hardDropAndFinishClearing(normalGame);
+        List<int[]> specialRows = specialGame.takeAttackRows();
+        List<int[]> normalRows = normalGame.takeAttackRows();
+
+        // then: 앞서 쌓인 줄은 같고, 특수 I만 이번 4줄을 한 번 더 기록해 정확히 4줄 많다.
+        assertEquals(TETRIS_LINE_COUNT, specialRows.size() - normalRows.size());
+        // 위의 모든 assert를 통과했을 시 아래 출력
+        System.out.println("[REQ3-공격] 특수 I는 이번 4줄만 두 배, 일반 I 테트리스는 4줄 PASS");
+    }
+
+    @Test // 특수 I로 4줄보다 적게 지우면 공격 줄을 두 배로 하지 않는지 확인하는 테스트
+    void keepAttackRowsForSpecialIUnderFourLines() {
+        // given: 특수 I가 현재 블록이고 바닥 줄 하나만 거의 찬 게임에서 이전 공격 줄을 비운다.
+        GameFixture fixture = prepareItemAfterTenLines(ItemType.SPECIAL_I);
+        Game game = fixture.game();
+        prepareFullBottomRowExcept(fixture.board(), SECOND_COLUMN);
+        game.takeAttackRows();
+
+        // when: 특수 I를 가로로 떨어뜨려 1줄을 지운다.
+        hardDropAndFinishClearing(game);
+
+        // then: 지운 줄 수만큼만 기록된다.
+        assertEquals(EXPECTED_ONE_CLEARED_LINE, game.getLastClearedLines());
+        assertEquals(EXPECTED_ONE_CLEARED_LINE, game.takeAttackRows().size());
+        // 위의 모든 assert를 통과했을 시 아래 출력
+        System.out.println("[REQ3-공격] 특수 I 4줄 미만 삭제 → 공격 그대로 PASS");
+    }
+
+    @Test // 특수 I의 공격 8줄도 받는 쪽 대기 10줄 제한을 그대로 따르는지 확인하는 테스트
+    void capSpecialITetrisAttackAtTenPendingRows() {
+        // given: 공격 줄 3줄이 이미 대기 중인 받는 쪽 게임과, 특수 I 테트리스로 만든 공격 8줄
+        Game receiver = normalModeGame(PieceType.I).game();
+        receiver.start();
+        Game sender = prepareTetrisAfterTenLines(GameMode.ITEM, ItemType.SPECIAL_I).game();
+        sender.takeAttackRows();
+        sender.handleCommand(GameCommand.ROTATE_CLOCKWISE);
+        hardDropAndFinishClearing(sender);
+        List<int[]> attackRows = sender.takeAttackRows();
+        receiver.receiveGarbageRows(attackRows.subList(0, EXISTING_PENDING_GARBAGE_ROWS));
+
+        // when: 받는 쪽이 특수 I 공격 8줄을 받는다.
+        receiver.receiveGarbageRows(attackRows);
+
+        // then: 3 + 8 = 11줄이 아니라 최대 10줄만 대기한다.
+        assertEquals(SPECIAL_I_TETRIS_ATTACK_ROWS, attackRows.size());
+        assertEquals(MAX_PENDING_GARBAGE_ROWS, receiver.getPendingGarbageRowCount());
+        // 위의 모든 assert를 통과했을 시 아래 출력
+        System.out.println("[REQ3-공격] 특수 I 공격 8줄도 대기 10줄 제한 적용 PASS");
     }
 
     @Test // L 아이템으로 지운 줄도 다음 아이템 생성 카운터에 포함되는지 확인하는 테스트
