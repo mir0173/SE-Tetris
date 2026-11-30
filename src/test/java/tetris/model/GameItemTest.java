@@ -48,7 +48,13 @@ class GameItemTest {
     private static final int EMBEDDED_ITEM_CELL_INDEX = 0;
     private static final int ONE_ROW_ABOVE = 1;
     private static final int ONE_COLUMN_RIGHT = 1;
+    private static final int HEAVY_WEIGHT_TOP_ROW_RIGHT_OFFSET = 2;
+    private static final int HEAVY_WEIGHT_TOP_ROW_CELL_COUNT = 2;
     private static final int ONE_TICK = 1;
+    private static final int HEAVY_WEIGHT_LEFT_COLUMN =
+            (WIDE_BOARD_WIDTH - PieceType.HEAVY_WEIGHT.getBoxSize()) / SPAWN_CENTER_DIVISOR;
+    private static final int HEAVY_WEIGHT_RIGHT_OUTER_COLUMN =
+            HEAVY_WEIGHT_LEFT_COLUMN + PieceType.HEAVY_WEIGHT.getBoxSize();
     private static final long RANDOM_SEED = 0L;
 
     @Test // L 아이템으로 지운 줄도 대전 공격 줄에 포함되는지 확인하는 테스트
@@ -464,6 +470,73 @@ class GameItemTest {
 
         assertEquals(normalInterval, game.createSnapshot().getDropInterval());
         assertTrue(game.getLockedPieceCount() > ITEM_SPAWN_LINE_COUNT);
+    }
+
+    @Test // 무게추가 자기 너비 안의 블록만 부수고 바닥에 고정되는지 확인하는 테스트
+    void drillOnlyInsideHeavyWeightWidthAndStayAtBottom() {
+        // given: 너비 10, 높이 20 보드에서 10줄을 지워 무게추를 준비한다.
+        GameFixture fixture = itemModeGameOnBoard(
+                WIDE_BOARD_WIDTH, WIDE_BOARD_HEIGHT, ItemType.HEAVY_WEIGHT, PieceType.I);
+        Game game = fixture.game();
+        game.start();
+        clearWideBoardLinesWithVerticalI(fixture.board(), game, TETRIS_LINE_COUNT);
+        clearWideBoardLinesWithVerticalI(fixture.board(), game, TETRIS_LINE_COUNT);
+        clearWideBoardLinesWithVerticalI(
+                fixture.board(), game, ITEM_SPAWN_LINE_COUNT - WIDE_TETRIS_BATCH_COUNT * TETRIS_LINE_COUNT);
+        game.handleCommand(GameCommand.HOLD);
+
+        int firstStackRow = WIDE_BOTTOM_ROW - HEAVY_DRILL_STACK_HEIGHT + ONE_ROW_ABOVE;
+        int heavyWeightWidth = PieceType.HEAVY_WEIGHT.getBoxSize();
+        for (int row = firstStackRow; row <= WIDE_BOTTOM_ROW; row++) {
+            for (int column = HEAVY_WEIGHT_LEFT_COLUMN;
+                    column < HEAVY_WEIGHT_LEFT_COLUMN + heavyWeightWidth; column++) {
+                fixture.board().lock(spawnSingleCellAt(WIDE_BOARD_WIDTH, row, column));
+            }
+            fixture.board().lock(spawnSingleCellAt(
+                    WIDE_BOARD_WIDTH, row, HEAVY_WEIGHT_LEFT_COLUMN - ONE_COLUMN_RIGHT));
+            fixture.board().lock(spawnSingleCellAt(
+                    WIDE_BOARD_WIDTH, row, HEAVY_WEIGHT_RIGHT_OUTER_COLUMN));
+        }
+        long normalInterval = game.createSnapshot().getDropInterval();
+
+        // when: 무게추를 하드 드롭하고 드릴이 끝날 때까지 틱한다.
+        hardDropAndFinishClearing(game);
+        assertEquals(DRILL_DROP_INTERVAL, game.createSnapshot().getDropInterval());
+        for (int tick = 0; tick < WIDE_BOARD_HEIGHT
+                && game.createSnapshot().getDropInterval() == DRILL_DROP_INTERVAL; tick++) {
+            tickAndFinishClearing(game);
+        }
+
+        // then: 드릴 경로 안의 표식은 사라지고 바깥 표식은 남으며 무게추 모양으로 바닥에 고정된다.
+        assertEquals(normalInterval, game.createSnapshot().getDropInterval());
+        int[][] cells = game.createSnapshot().getCells();
+        for (int row = firstStackRow; row <= WIDE_BOTTOM_ROW; row++) {
+            for (int column = HEAVY_WEIGHT_LEFT_COLUMN;
+                    column < HEAVY_WEIGHT_LEFT_COLUMN + heavyWeightWidth; column++) {
+                assertFalse(Board.extractCellId(cells[row][column]) == PieceType.SLOW.getCellId());
+            }
+            assertEquals(
+                    PieceType.SLOW.getCellId(),
+                    Board.extractCellId(cells[row][HEAVY_WEIGHT_LEFT_COLUMN - ONE_COLUMN_RIGHT]));
+            assertEquals(
+                    PieceType.SLOW.getCellId(),
+                    Board.extractCellId(cells[row][HEAVY_WEIGHT_RIGHT_OUTER_COLUMN]));
+        }
+        int heavyWeightCellId = PieceType.HEAVY_WEIGHT.getCellId();
+        assertEquals(heavyWeightCellId, Board.extractCellId(
+                cells[WIDE_BOTTOM_ROW - ONE_ROW_ABOVE][HEAVY_WEIGHT_LEFT_COLUMN + ONE_COLUMN_RIGHT]));
+        assertEquals(heavyWeightCellId, Board.extractCellId(
+                cells[WIDE_BOTTOM_ROW - ONE_ROW_ABOVE][HEAVY_WEIGHT_LEFT_COLUMN
+                        + HEAVY_WEIGHT_TOP_ROW_RIGHT_OFFSET]));
+        for (int column = HEAVY_WEIGHT_LEFT_COLUMN;
+                column < HEAVY_WEIGHT_LEFT_COLUMN + heavyWeightWidth; column++) {
+            assertEquals(heavyWeightCellId, Board.extractCellId(cells[WIDE_BOTTOM_ROW][column]));
+        }
+        assertEquals(
+                heavyWeightWidth + HEAVY_WEIGHT_TOP_ROW_CELL_COUNT,
+                countCellId(game.createSnapshot(), heavyWeightCellId));
+        // 위의 모든 assert를 통과했을 시 아래 출력
+        System.out.println("[REQ2-아이템] 무게추는 4칸 너비 안만 부수고 바닥에 남음 PASS");
     }
 
     @ParameterizedTest

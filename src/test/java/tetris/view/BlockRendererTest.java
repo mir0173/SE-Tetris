@@ -141,20 +141,23 @@ class BlockRendererTest {
         });
     }
 
-    @Test
-    void drawItemBlockShowsWhiteBoxWithItemLetter() throws Exception {
+    @ParameterizedTest // 색맹 모드에서도 아이템 블록의 표시가 유지되는지 확인하는 테스트
+    @ValueSource(booleans = {false, true})
+    void drawItemBlockShowsWhiteBoxWithItemLetter(boolean colorBlindMode) throws Exception {
         runOnFxThread(() -> {
-            // given
+            // given: 지정한 색맹 모드의 렌더러와 캔버스를 준비한다.
             Canvas canvas = new Canvas(CELL, CELL);
-            BlockRenderer renderer = new BlockRenderer(false);
+            BlockRenderer renderer = new BlockRenderer(colorBlindMode);
 
-            // when
+            // when: 아이템 문자가 있는 블록 칸을 그린다.
             renderer.drawBlock(canvas.getGraphicsContext2D(), 0, 0, CELL, PieceType.L, "L");
 
-            // then: 테두리 쪽은 블록 색, 안쪽은 흰 칸, 아이템 글자는 빨간 색
-            assertColor(BlockRenderer.NORMAL_COLORS.get(PieceType.L), pixel(canvas, 4, 4));
+            // then: 테두리는 해당 모드 블록 색, 안쪽은 흰 칸, 아이템 글자는 빨간 색이다.
+            assertColor(renderer.colorOf(PieceType.L), pixel(canvas, 4, 4));
             assertColor(BlockRenderer.ITEM_BACKGROUND, pixel(canvas, 10, 10));
             assertTrue(containsColor(canvas, BlockRenderer.ITEM_GLYPH));
+            // 위의 모든 assert를 통과했을 시 아래 출력
+            System.out.println("[REQ2-아이템] 색맹 모드에서도 아이템 블록 표시 유지 PASS");
         });
     }
 
