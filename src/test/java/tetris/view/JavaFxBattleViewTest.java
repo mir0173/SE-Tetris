@@ -156,6 +156,30 @@ class JavaFxBattleViewTest {
         });
     }
 
+    // AI-assisted code start (sound)
+    @Test
+    void reportLineClearsOfBothBoards() throws Exception {
+        runOnFxThread(() -> {
+            // given: 한 PC에서 두 사람이 하므로 두 보드 모두 소리를 낸다
+            Fixture fixture = new Fixture(GameSettings.defaults());
+            List<Integer> reported = new ArrayList<>();
+            fixture.view.setOnLineClear(reported::add);
+            int[][] empty = new int[BOARD_ROWS][BOARD_COLUMNS];
+            fixture.view.getFirstPlayerView().render(snapshot(0L, GameStatus.PLAYING, empty));
+            fixture.view.getSecondPlayerView().render(snapshot(0L, GameStatus.PLAYING, empty));
+
+            // when: 1P가 1줄, 2P가 3줄을 지운다
+            fixture.view.getFirstPlayerView().render(new GameSnapshot(empty, List.of(PieceType.I), null, 0L,
+                    GameStatus.CLEARING, 1_000L, null, null, List.of(19), Map.of(), List.of()));
+            fixture.view.getSecondPlayerView().render(new GameSnapshot(empty, List.of(PieceType.I), null, 0L,
+                    GameStatus.CLEARING, 1_000L, null, null, List.of(17, 18, 19), Map.of(), List.of()));
+
+            // then
+            assertEquals(List.of(1, 3), reported);
+        });
+    }
+    // AI-assisted code end
+
     @ParameterizedTest
     @EnumSource(WindowSize.class)
     void applyWindowSizeToBothBoards(WindowSize windowSize) throws Exception {
