@@ -34,6 +34,8 @@ public final class JavaFxSoundOutput implements SoundOutput {
             MediaPlayer player = new MediaPlayer(new Media(findUrl(music.getResourcePath())));
             player.setCycleCount(MediaPlayer.INDEFINITE);
             player.setVolume(MUSIC_VOLUME);
+            // 재생 중 오류는 나중에 따로 알려 온다. 게임은 계속하고 기록만 남긴다
+            player.setOnError(() -> LOGGER.log(Level.WARNING, "배경음악 재생 오류: " + music, player.getError()));
             player.play();
             musicPlayer = player;
         } catch (RuntimeException exception) {
