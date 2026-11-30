@@ -56,9 +56,9 @@ public final class ItemTutorialPanel extends VBox {
     private static final Map<ItemType, String> DESCRIPTIONS = Map.of(
         ItemType.LINE_CLEAR, "블록이 고정되면 L이 있는 줄을 지웁니다. 꽉 차지 않아도 지워집니다.",
         ItemType.BLOCK_GENERATE, "B 칸이 부서지면 다음에 가로 두 칸짜리 특수 블록이 나옵니다.",
-        ItemType.SLOW, "이 칸이 부서지면 10초 동안 블록이 두 배 느리게 떨어집니다.",
+        ItemType.SLOW, "이 칸이 부서지면 20초 동안 블록이 두 배 느리게 떨어집니다.",
         ItemType.HEAVY_WEIGHT, "닿은 뒤 아래 블록을 모두 부수며 바닥까지 내려갑니다. 내려가는 동안은 조작할 수 없습니다.",
-        ItemType.SPECIAL_I, "이 블록으로 한 번에 4줄을 지우면 그 블록으로 얻은 점수가 두 배가 됩니다.");
+        ItemType.SPECIAL_I, "이 블록으로 한 번에 4줄을 지우면 그 블록으로 얻은 점수가 두 배가 됩니다. 대전 모드에서는 공격 줄도 두 배가 됩니다.");
     /** 그림에 쓸 블록: 블록에 박히는 아이템은 보통 블록의 한 칸에, 전용 블록 아이템은 그 블록 전체로 */
     private static final Map<ItemType, Item> EXAMPLES = Map.of(
         ItemType.LINE_CLEAR, new Item(ItemType.LINE_CLEAR, 1),
