@@ -2,6 +2,8 @@ package tetris;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -26,6 +28,7 @@ import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
@@ -40,6 +43,7 @@ import tetris.model.GameMode;
 import tetris.persistence.FileScoreRepository;
 import tetris.persistence.FileSettingsRepository;
 import tetris.settings.WindowSize;
+import tetris.view.ItemTutorialPanel;
 import tetris.view.NameEntryPanel;
 import tetris.view.SettingsRow;
 
@@ -283,6 +287,117 @@ class TetrisApplicationIntegrationTest {
         var entries = new FileScoreRepository(dataFile("scores.json")).load();
         assertEquals(1, entries.size());
         assertEquals(GameMode.PUYO, entries.get(0).getMode());
+    }
+    // AI-assisted code end
+
+    // AI-assisted code start (item tutorial)
+    @Test
+    void showItemTutorialBeforeItemModeAndStartWithEnter() throws Exception {
+        onFx(() -> {
+            // given / when: 아이템 모드를 고른다
+            clickButton("아이템 모드 시작");
+
+            // then: 게임 대신 아이템 안내가 먼저 보인다
+            assertNotNull(stage.getScene().lookup("#" + ItemTutorialPanel.ID));
+            assertNull(stage.getScene().lookup("#game-board"));
+
+            // when: Enter로 시작
+            pressKeyOnFocused(KeyCode.ENTER);
+
+            // then: 아이템 게임이 시작된다
+            assertNotNull(stage.getScene().lookup("#game-board"));
+            pressKey(KeyCode.ESCAPE);
+            return null;
+        });
+    }
+
+    @Test
+    void skipItemTutorialAfterChoosingNotToSeeItAgain() throws Exception {
+        onFx(() -> {
+            // given: 안내에서 다시 보지 않기를 고르고 시작한다
+            clickButton("아이템 모드 시작");
+            ((CheckBox) stage.getScene().lookup("#" + ItemTutorialPanel.HIDE_ID)).setSelected(true);
+            pressKeyOnFocused(KeyCode.ENTER);
+            pressKey(KeyCode.ESCAPE); // 메뉴로
+
+            // when: 다시 아이템 모드를 고른다
+            clickButton("아이템 모드 시작");
+
+            // then: 안내 없이 바로 게임
+            assertNotNull(stage.getScene().lookup("#game-board"));
+            pressKey(KeyCode.ESCAPE);
+            return null;
+        });
+
+        // then: 다음 실행에도 유지되도록 저장되어 있다
+        assertTrue(new FileSettingsRepository(dataFile("settings.json")).load().isItemTutorialHidden());
+    }
+
+    @Test
+    void goBackToMenuFromItemTutorialWithEscape() throws Exception {
+        onFx(() -> {
+            // given
+            clickButton("아이템 모드 시작");
+
+            // when
+            pressKeyOnFocused(KeyCode.ESCAPE);
+
+            // then: 게임을 시작하지 않고 시작 메뉴로
+            assertTrue(hasLabel("TETRIS"));
+            assertNull(stage.getScene().lookup("#game-board"));
+            return null;
+        });
+    }
+    @Test
+    void showItemTutorialBeforeLocalItemBattleWithoutHideOption() throws Exception {
+        onFx(() -> {
+            // given: 로컬 대전에서 아이템 모드를 고른다
+            clickButton("로컬 대전");
+            @SuppressWarnings("unchecked")
+            var modeBox = (ComboBox<tetris.battle.BattleMode>) stage.getScene().lookup("#battle-mode");
+            modeBox.setValue(tetris.battle.BattleMode.ITEM);
+
+            // when
+            clickButton("게임 시작");
+
+            // then: 안내가 먼저 보이고, 대전에는 다시 보지 않기가 없다
+            assertNotNull(stage.getScene().lookup("#" + ItemTutorialPanel.ID));
+            assertNull(stage.getScene().lookup("#" + ItemTutorialPanel.HIDE_ID));
+
+            // when: 시작
+            pressKeyOnFocused(KeyCode.ENTER);
+
+            // then: 대전 화면
+            assertNotNull(stage.getScene().lookup("#battle-first-panel"));
+            pressKey(KeyCode.ESCAPE);
+            return null;
+        });
+    }
+
+    @Test
+    void goBackToBattleSetupFromItemTutorial() throws Exception {
+        onFx(() -> {
+            // given
+            clickButton("로컬 대전");
+            @SuppressWarnings("unchecked")
+            var modeBox = (ComboBox<tetris.battle.BattleMode>) stage.getScene().lookup("#battle-mode");
+            modeBox.setValue(tetris.battle.BattleMode.ITEM);
+            clickButton("게임 시작");
+
+            // when
+            pressKeyOnFocused(KeyCode.ESCAPE);
+
+            // then: 모드 선택 화면으로 돌아간다
+            assertNotNull(stage.getScene().lookup("#battle-mode"));
+            return null;
+        });
+    }
+
+    // 키보드 포커스가 있는 노드에 키를 보낸다 (안내 카드는 시작 버튼에 포커스를 두고 키를 받는다)
+    private void pressKeyOnFocused(KeyCode keyCode) {
+        Node target = stage.getScene().getFocusOwner();
+        assertNotNull(target, "포커스가 있는 노드가 없음");
+        Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", keyCode, false, false, false, false));
     }
     // AI-assisted code end
 

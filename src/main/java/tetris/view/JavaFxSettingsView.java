@@ -480,7 +480,8 @@ public class JavaFxSettingsView {
     private GameSettings copySettings(WindowSize windowSize, Map<GameCommand, String> keyBindings,
             boolean colorBlindMode, Difficulty difficulty, boolean reducedEffects) {
         return new GameSettings(windowSize, keyBindings, colorBlindMode, difficulty,
-            settings.getBattleKeyBindings(), reducedEffects);
+            settings.getBattleKeyBindings(), reducedEffects)
+            .withItemTutorialHidden(settings.isItemTutorialHidden()); // AI-assisted (item tutorial)
     }
 
     // 값 바꾸기 중(Enter 확정 전)에는 화면에만 보이고 알리지(저장하지) 않는다

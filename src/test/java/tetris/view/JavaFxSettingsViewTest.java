@@ -1025,6 +1025,21 @@ class JavaFxSettingsViewTest {
         });
     }
 
+    // AI-assisted (item tutorial)
+    @Test
+    void keepItemTutorialHiddenWhenChangingOtherSettings() throws Exception {
+        runOnFxThread(() -> {
+            // given: 아이템 안내를 다시 보지 않기로 한 설정
+            JavaFxSettingsView view = createView(GameSettings.defaults().withItemTutorialHidden(true));
+
+            // when: 화면 크기를 바꾼다
+            editCurrentRow(view, KeyCode.RIGHT);
+
+            // then
+            assertTrue(getLastChange().isItemTutorialHidden());
+        });
+    }
+
     // ---------- 대전 키 설정 줄 (T17) ----------
 
     @Test

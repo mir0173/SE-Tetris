@@ -2,7 +2,10 @@ package tetris;
 
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.scene.Scene;
 import javafx.scene.control.Alert;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.scene.image.Image;
 
@@ -41,6 +44,7 @@ import tetris.view.GameView;
 import tetris.view.JavaFxGameTimer;
 import tetris.view.JavaFxDelayScheduler;
 import tetris.view.JavaFxGameView;
+import tetris.view.ItemTutorialPanel;
 import tetris.view.NameEntryPanel;
 import tetris.view.JavaFxStartMenuView;
 import tetris.view.JavaFxScoreboardView;
@@ -65,6 +69,7 @@ import tetris.view.Theme;
 public class TetrisApplication extends Application {
 
     private static final Logger LOGGER = Logger.getLogger(TetrisApplication.class.getName());
+    private static final double ITEM_TUTORIAL_PADDING = 24; // AI-assisted (item tutorial)
     // AI-assisted (redesign) 창 아이콘 (작은 크기는 단순하게 그린 별도 그림)
     static final List<String> APP_ICON_PATHS = List.of("/icons/se-tetris-16.png", "/icons/se-tetris-32.png",
             "/icons/se-tetris-64.png", "/icons/se-tetris-128.png", "/icons/se-tetris.png");
@@ -120,13 +125,15 @@ public class TetrisApplication extends Application {
                 showError(stage, "중복된 키 설정이 있습니다. 기본 키 설정을 사용합니다.");
                 loadedSettings = new GameSettings(loadedSettings.getWindowSize(), GameSettings.getDefaultKeyBindings(),
                         loadedSettings.isColorBlindMode(), loadedSettings.getDifficulty(),
-                        loadedSettings.getBattleKeyBindings(), loadedSettings.isReducedEffects());
+                        loadedSettings.getBattleKeyBindings(), loadedSettings.isReducedEffects())
+                        .withItemTutorialHidden(loadedSettings.isItemTutorialHidden()); // AI-assisted (item tutorial)
             }
             if (loadedSettings.getBattleKeyBindings().hasDuplicate()) {
                 showError(stage, "중복된 대전 키 설정이 있습니다. 기본 대전 키 설정을 사용합니다.");
                 loadedSettings = new GameSettings(loadedSettings.getWindowSize(), loadedSettings.getKeyBindings(),
                         loadedSettings.isColorBlindMode(), loadedSettings.getDifficulty(),
-                        BattleKeyBindings.defaults(), loadedSettings.isReducedEffects());
+                        BattleKeyBindings.defaults(), loadedSettings.isReducedEffects())
+                        .withItemTutorialHidden(loadedSettings.isItemTutorialHidden()); // AI-assisted (item tutorial)
             }
             return loadedSettings;
             // AI-assisted code end
@@ -270,6 +277,52 @@ public class TetrisApplication extends Application {
      * @param stage 게임 화면을 표시할 창
      */
     private void startNewGame(Stage stage, GameMode mode) {
+        // AI-assisted code start (item tutorial) 아이템 모드는 처음에 아이템 안내를 보여 준다 (다시 보지 않기 전까지)
+        if (mode == GameMode.ITEM && !currentSettings.isItemTutorialHidden()) {
+            showItemTutorial(stage, true, () -> playNewGame(stage, mode), () -> showStartMenu(stage));
+            return;
+        }
+        playNewGame(stage, mode);
+    }
+
+    /**
+     * 아이템 안내 화면을 보여 준다.
+     *
+     * @param offerHide true면 "다시 보지 않기"를 두고, 고르면 설정에 저장한다 (1인 아이템 모드)
+     * @param onStart   시작을 눌렀을 때 실행할 동작
+     * @param onBack    ESC로 뒤로 갈 때 실행할 동작
+     */
+    private void showItemTutorial(Stage stage, boolean offerHide, Runnable onStart, Runnable onBack) {
+        ItemTutorialPanel panel = new ItemTutorialPanel(currentSettings.isColorBlindMode(), offerHide, "시작",
+                hide -> {
+                    if (hide) {
+                        hideItemTutorial(stage);
+                    }
+                    onStart.run();
+                }, onBack);
+        StackPane root = new StackPane(panel);
+        root.setPadding(new Insets(ITEM_TUTORIAL_PADDING));
+        Scene scene = new Scene(root);
+        Theme.apply(scene);
+        stage.setTitle("아이템 모드");
+        stage.setScene(scene);
+        stage.sizeToScene();
+        panel.focusStart();
+    }
+
+    // 다시 보지 않기를 저장한다. 저장에 실패해도 알리기만 하고 게임은 시작한다
+    private void hideItemTutorial(Stage stage) {
+        GameSettings hidden = currentSettings.withItemTutorialHidden(true);
+        try {
+            settingsRepository.save(hidden);
+            currentSettings = hidden;
+        } catch (IOException exception) {
+            showError(stage, "설정을 저장하지 못했습니다.");
+        }
+    }
+    // AI-assisted code end
+
+    private void playNewGame(Stage stage, GameMode mode) {
 
         Difficulty difficulty = currentSettings.getDifficulty();
         Game game = createGame(mode, difficulty);
@@ -297,7 +350,7 @@ public class TetrisApplication extends Application {
     /** 로컬 대전 모드 선택 화면을 보인다 */
     private void showBattleSetup(Stage stage) {
         JavaFxBattleSetupView setupView = new JavaFxBattleSetupView(currentSettings,
-                battleSettings -> startLocalBattle(stage, battleSettings),
+                battleSettings -> startLocalBattleFromSetup(stage, battleSettings), // AI-assisted (item tutorial)
                 () -> showBattleKeySettings(stage, () -> showBattleSetup(stage)),
                 () -> showStartMenu(stage));
         stage.setTitle("로컬 대전");
@@ -312,6 +365,18 @@ public class TetrisApplication extends Application {
      * 게임·컨트롤러를 두 벌 만들고, MatchManager가 공격 전달·일시정지 맞추기·승패 판정을 맡는다.
      * 대전 결과는 스코어보드에 기록하지 않는다.
      */
+    // AI-assisted code start (item tutorial)
+    // 아이템 대전이면 시작 전에 아이템 안내를 보여 준다 (대전은 매번, 다시 보지 않기 없음). 뒤로 가면 모드 선택으로
+    private void startLocalBattleFromSetup(Stage stage, BattleSettings battleSettings) {
+        if (battleSettings.mode() == BattleMode.ITEM) {
+            showItemTutorial(stage, false, () -> startLocalBattle(stage, battleSettings),
+                    () -> showBattleSetup(stage));
+            return;
+        }
+        startLocalBattle(stage, battleSettings);
+    }
+    // AI-assisted code end
+
     private void startLocalBattle(Stage stage, BattleSettings battleSettings) {
         closeLocalBattle();
         JavaFxBattleView view = new JavaFxBattleView(currentSettings,

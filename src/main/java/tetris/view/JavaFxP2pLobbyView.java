@@ -17,8 +17,11 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.FontWeight;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 import tetris.battle.BattleMode;
 import tetris.battle.BattleSettings;
 import tetris.model.Difficulty;
@@ -46,6 +49,7 @@ public final class JavaFxP2pLobbyView {
     private final Button readyButton = new Button("게임 시작");
     private final Button resetButton = new Button("대기실로 돌아가기");
     private final Button backButton = new Button("메뉴로");
+    private final Button itemGuideButton = new Button("아이템 설명"); // AI-assisted (item tutorial) 아이템 모드일 때만 보임
     private final ComboBox<GameKind> gameBox = new ComboBox<>();
     private final ComboBox<BattleMode> modeBox = new ComboBox<>();
     private final ComboBox<Difficulty> difficultyBox = new ComboBox<>();
@@ -84,6 +88,12 @@ public final class JavaFxP2pLobbyView {
         resetButton.setId("p2p-reset");
         cancelButton.setId("p2p-cancel");
         backButton.setId("p2p-back");
+        // AI-assisted code start (item tutorial)
+        itemGuideButton.setId("p2p-item-guide");
+        itemGuideButton.managedProperty().bind(itemGuideButton.visibleProperty());
+        itemGuideButton.setVisible(false);
+        itemGuideButton.setOnAction(event -> showItemGuide());
+        // AI-assisted code end
 
         modeBox.getItems().setAll(BattleMode.values());
         difficultyBox.getItems().setAll(Difficulty.values());
@@ -113,7 +123,7 @@ public final class JavaFxP2pLobbyView {
         statusLabel.setFont(Theme.uiFont(TEXT_FONT_SIZE));
         VBox rightColumn = createColumn(SettingsRow.createGroupTitle("상태"), statusLabel, healthLabel,
                 SettingsRow.createGroupTitle("준비"), new HBox(SPACING, localReadyLabel, remoteReadyLabel),
-                readyButton, matchLabel, resetButton);
+                readyButton, itemGuideButton, matchLabel, resetButton); // AI-assisted (item tutorial) 아이템 설명 버튼
 
         Label title = new Label("P2P 대전");
         title.setFont(Theme.uiFont(FontWeight.BOLD, TITLE_FONT_SIZE));
@@ -215,6 +225,7 @@ public final class JavaFxP2pLobbyView {
             healthLabel.setText(state.health() == null ? "" : state.health().displayText());
             healthLabel.setVisible(state.health() != null);
             resetButton.setVisible(state.role() == PeerRole.HOST && state.phase() == LobbyState.Phase.STARTED);
+            itemGuideButton.setVisible(state.settings().mode() == BattleMode.ITEM); // AI-assisted (item tutorial)
             resetButton.setManaged(resetButton.isVisible());
             if (state.phase() != LobbyState.Phase.STARTED) {
                 matchLabel.setText("");
@@ -223,6 +234,29 @@ public final class JavaFxP2pLobbyView {
             rendering = false;
         }
     }
+
+    // AI-assisted code start (item tutorial)
+    /**
+     * 아이템 안내를 대기실 위 작은 창으로 띄운다. 창이 떠 있는 동안에도 연결과 대기실 갱신은 계속된다.
+     * 두 사람이 모두 '게임 시작'을 눌러야 시작하므로, 안내를 보는 동안 경기가 먼저 시작되지 않는다.
+     */
+    private void showItemGuide() {
+        Stage guide = new Stage();
+        if (scene.getWindow() != null) {
+            guide.initOwner(scene.getWindow());
+            guide.initModality(Modality.WINDOW_MODAL);
+        }
+        ItemTutorialPanel panel = new ItemTutorialPanel(false, false, "닫기", hide -> guide.close(), guide::close);
+        StackPane root = new StackPane(panel);
+        root.setPadding(new Insets(PADDING));
+        Scene guideScene = new Scene(root);
+        Theme.apply(guideScene);
+        guide.setTitle("아이템 설명");
+        guide.setScene(guideScene);
+        guide.show();
+        panel.focusStart();
+    }
+    // AI-assisted code end
 
     /** 실제 대전 시작 콜백을 연결하기 전까지 준비 완료 결과만 표시한다. */
     public void showMatchReady(MatchStart start) {

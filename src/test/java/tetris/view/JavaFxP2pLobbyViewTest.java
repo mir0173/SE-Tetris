@@ -3,6 +3,7 @@ package tetris.view;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -24,12 +25,14 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.stage.Window;
 import tetris.battle.BattleMode;
 import tetris.battle.BattleSettings;
 import tetris.model.Difficulty;
 import tetris.network.LobbyState;
 import tetris.network.MatchStart;
 import tetris.network.P2pLobbyController;
+import tetris.network.PeerRole;
 
 // AI-assisted code start
 class JavaFxP2pLobbyViewTest {
@@ -198,5 +201,52 @@ class JavaFxP2pLobbyViewTest {
             throw new RuntimeException(exception.getCause());
         }
     }
+
+    // AI-assisted code start (item tutorial)
+    @Test
+    void showItemGuideButtonOnlyInItemMode() throws Exception {
+        onFx(() -> {
+            // given
+            JavaFxP2pLobbyView view = new JavaFxP2pLobbyView();
+            Button guide = (Button) view.getScene().lookup("#p2p-item-guide");
+
+            // when / then: 일반 모드에서는 숨김
+            view.render(lobbyState(BattleMode.NORMAL));
+            assertFalse(guide.isVisible());
+
+            // when / then: 아이템 모드면 보임
+            view.render(lobbyState(BattleMode.ITEM));
+            assertTrue(guide.isVisible());
+            return null;
+        });
+    }
+
+    @Test
+    void openItemTutorialWindowFromLobbyAndCloseIt() throws Exception {
+        onFx(() -> {
+            // given: 아이템 모드 대기실
+            JavaFxP2pLobbyView view = new JavaFxP2pLobbyView();
+            view.render(lobbyState(BattleMode.ITEM));
+
+            // when: 아이템 설명 버튼
+            ((Button) view.getScene().lookup("#p2p-item-guide")).fire();
+
+            // then: 안내 창이 뜨고(다시 보지 않기 없음), 닫기로 닫힌다
+            Window guide = Window.getWindows().stream()
+                    .filter(window -> window.getScene() != null
+                            && window.getScene().lookup("#" + ItemTutorialPanel.ID) != null)
+                    .findFirst().orElseThrow();
+            assertNull(guide.getScene().lookup("#" + ItemTutorialPanel.HIDE_ID));
+            ((Button) guide.getScene().lookup("#" + ItemTutorialPanel.START_ID)).fire();
+            assertFalse(guide.isShowing());
+            return null;
+        });
+    }
+
+    private static LobbyState lobbyState(BattleMode mode) {
+        return new LobbyState(LobbyState.Phase.CONNECTED, PeerRole.HOST, 50000,
+                new BattleSettings(mode, Difficulty.NORMAL, 0), false, false, "", null);
+    }
+    // AI-assisted code end
 }
 // AI-assisted code end

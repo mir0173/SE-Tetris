@@ -432,6 +432,22 @@
     -fx-background-insets: 4 0 0 4, 0 4 4 0, 1.5 5.5 5.5 1.5;
 }
 
+/* ---------- 아이템 모드 안내 카드 ---------- */
+.item-tutorial {
+    -fx-padding: 20 26 14 24;
+    -fx-background-color: #14243d, #14243d, #ffffff;
+    -fx-background-insets: 4 0 0 4, 0 4 4 0, 1.5 5.5 5.5 1.5;
+}
+
+.item-tutorial .key-hint-bar {
+    -fx-background-color: transparent;
+    -fx-padding: 4 0 0 0;
+}
+
+.check-box {
+    -fx-font-family: "IBM Plex Sans KR";
+}
+
 /* 키보드로 고른 버튼(설정 화면의 "메뉴로" 등)은 포커스 버튼과 같게 칠한다 */
 .button.selected {
     -fx-background-color: #14243d;

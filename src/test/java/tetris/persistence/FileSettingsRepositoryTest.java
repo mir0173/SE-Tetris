@@ -546,6 +546,41 @@ class FileSettingsRepositoryTest {
         assertEquals(Difficulty.HARD, loaded.getDifficulty());
     }
 
+    // ---------- 아이템 안내 다시 보지 않기 (item tutorial) ----------
+
+    @Test
+    void saveAndLoadItemTutorialHidden() throws IOException {
+        // given
+        GameSettings settings = GameSettings.defaults().withItemTutorialHidden(true);
+
+        // when
+        repository.save(settings);
+        GameSettings loaded = new FileSettingsRepository(settingsFile).load();
+
+        // then
+        assertTrue(loaded.isItemTutorialHidden());
+        assertSameSettings(settings, loaded);
+    }
+
+    @Test
+    void showItemTutorialWhenFileHasNoSuchValue() throws IOException {
+        // given: 이 값이 생기기 전에 저장된 설정 파일
+        Files.writeString(settingsFile, """
+                {
+                  "windowSize": "SMALL",
+                  "reducedEffects": true
+                }
+                """);
+
+        // when
+        GameSettings loaded = repository.load();
+
+        // then: 안내는 보여 주고, 다른 값은 그대로
+        assertFalse(loaded.isItemTutorialHidden());
+        assertEquals(WindowSize.SMALL, loaded.getWindowSize());
+        assertTrue(loaded.isReducedEffects());
+    }
+
     private static void assertSameBattleKeys(BattleKeyBindings expected, BattleKeyBindings actual) {
         assertEquals(expected.getFirstPlayerKeys(), actual.getFirstPlayerKeys());
         assertEquals(expected.getSecondPlayerKeys(), actual.getSecondPlayerKeys());
@@ -573,6 +608,7 @@ class FileSettingsRepositoryTest {
         assertEquals(expected.getKeyBindings(), actual.getKeyBindings());
         assertEquals(expected.getDifficulty(), actual.getDifficulty());
         assertEquals(expected.isReducedEffects(), actual.isReducedEffects());
+        assertEquals(expected.isItemTutorialHidden(), actual.isItemTutorialHidden());
     }
 
     /**
