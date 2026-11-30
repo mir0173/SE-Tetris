@@ -515,7 +515,10 @@ public class JavaFxGameView implements GameView {
         sidebar.setMinWidth(SIDEBAR_WIDTH * scale);
 
         HBox root = new HBox(CONTENT_SPACING * scale, boardArea, sidebar);
-        root.setAlignment(Pos.CENTER);
+        // AI-assisted code start (p2p result) 대전 화면(로컬·P2P)에서는 보드 윗선을 맞추려고 위쪽 맞춤.
+        // 옆 칸 높이가 양쪽에서 다를 수 있다 (내 화면은 LEVEL 칸, P2P 상대 화면은 레벨을 몰라 더 짧은 SPEED 칸)
+        root.setAlignment(attachToStage ? Pos.CENTER : Pos.TOP_LEFT);
+        // AI-assisted code end
         // 바깥 여백은 1인 게임 창에만 둔다. 대전 화면(로컬·P2P)은 부품을 나란히 놓으므로 여백을 화면 쪽이 정한다
         root.setPadding(attachToStage ? new Insets(ROOT_PADDING * scale) : Insets.EMPTY);
         root.setFocusTraversable(true);

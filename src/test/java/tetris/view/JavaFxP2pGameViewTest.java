@@ -245,6 +245,36 @@ class JavaFxP2pGameViewTest {
         return view;
     }
 
+    @Test
+    void alignTopsOfBothBoardsWhenSidebarsDiffer() throws Exception {
+        runOnFxThread(() -> {
+            // given: 내 화면은 LEVEL 칸(더 김), 상대 화면은 레벨을 몰라 SPEED 칸
+            JavaFxP2pGameView view = createView(false, () -> { });
+            GameSnapshot snapshot = new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.T),
+                    PieceType.I, 0L, GameStatus.PLAYING, 1_000L, null, null, List.of(), Map.of(), List.of());
+            view.getLocalView().render(snapshot.withProgress(1, 0));
+            view.renderRemote(snapshot);
+
+            Stage stage = new Stage();
+            try {
+                stage.setScene(view.getScene());
+                stage.show();
+
+                // when
+                view.getScene().getRoot().applyCss();
+                view.getScene().getRoot().layout();
+
+                // then: 두 보드의 윗선이 같은 높이다
+                Node local = view.getScene().lookup("#p2p-local-panel").lookup("#game-board");
+                Node remote = view.getScene().lookup("#p2p-remote-panel").lookup("#game-board");
+                assertEquals(local.localToScene(local.getBoundsInLocal()).getMinY(),
+                        remote.localToScene(remote.getBoundsInLocal()).getMinY(), 0.5);
+            } finally {
+                stage.close();
+            }
+        });
+    }
+
     private static Label stamp(JavaFxP2pGameView view, String panelId) {
         Label stamp = (Label) view.getScene().lookup(panelId).lookup("#" + JavaFxGameView.RESULT_STAMP_ID);
         assertTrue(stamp.isVisible(), panelId);
