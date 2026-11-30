@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
@@ -254,6 +256,42 @@ class JavaFxP2pLobbyViewTest {
             }
             return null;
         });
+    }
+
+    @Test
+    void preferWifiIpv4WhenEthernetAndVirtualAdaptersComeFirst() throws UnknownHostException {
+        String selected = JavaFxP2pLobbyView.selectLanIpv4(List.of(
+                adapterAddress("ethernet_1", "LogMeIn Hamachi Virtual Ethernet Adapter", "25.1.2.3"),
+                adapterAddress("ethernet_2", "Hyper-V Virtual Ethernet Adapter", "172.23.1.1"),
+                adapterAddress("ethernet_3", "Realtek Ethernet", "192.168.1.20"),
+                adapterAddress("wireless_4", "MediaTek Wi-Fi Wireless LAN Card", "172.30.1.24")));
+        assertEquals("172.30.1.24", selected);
+    }
+
+    @Test
+    void fallBackToEthernetWhenWifiDoesNotHaveUsableIpv4() throws UnknownHostException {
+        String selected = JavaFxP2pLobbyView.selectLanIpv4(List.of(
+                adapterAddress("ethernet_1", "LogMeIn Hamachi Virtual Ethernet Adapter", "25.1.2.3"),
+                adapterAddress("ethernet_2", "Hyper-V Virtual Ethernet Adapter", "172.23.1.1"),
+                adapterAddress("wireless_3", "Wi-Fi", "fe80::1234"),
+                adapterAddress("wireless_3", "Wi-Fi", "169.254.1.2"),
+                adapterAddress("ethernet_4", "Realtek Ethernet", "192.168.1.20")));
+        assertEquals("192.168.1.20", selected);
+    }
+
+    @Test
+    void reportNoLanAddressWhenOnlyVirtualOrLocalOnlyAddressesExist() throws UnknownHostException {
+        String selected = JavaFxP2pLobbyView.selectLanIpv4(List.of(
+                adapterAddress("ethernet_1", "Hamachi", "25.1.2.3"),
+                adapterAddress("ethernet_2", "vEthernet (WSL)", "172.23.1.1"),
+                adapterAddress("lo", "Loopback", "127.0.0.1"),
+                adapterAddress("ethernet_3", "Ethernet", "0.0.0.0")));
+        assertEquals("LAN 주소 없음", selected);
+    }
+
+    private static JavaFxP2pLobbyView.AdapterAddress adapterAddress(String name, String description, String ip)
+            throws UnknownHostException {
+        return new JavaFxP2pLobbyView.AdapterAddress(name, description, InetAddress.getByName(ip));
     }
 
     private static LobbyState lobbyState(BattleMode mode) {

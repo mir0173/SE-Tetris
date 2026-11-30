@@ -1,9 +1,13 @@
 package tetris.view;
 
 import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -34,6 +38,8 @@ import tetris.network.PeerRole;
 public final class JavaFxP2pLobbyView {
     private static final double SPACING = 12;
     private static final double PADDING = 24;
+    private static final List<String> VIRTUAL_ADAPTER_MARKERS = List.of(
+            "virtual", "hamachi", "hyper-v", "vethernet", "wsl", "vpn", "wireguard", "tailscale", "zerotier");
     // AI-assisted code start (redesign)
     private static final double COLUMN_GAP = 28;
     private static final double COLUMN_WIDTH = 330;
@@ -102,7 +108,8 @@ public final class JavaFxP2pLobbyView {
         difficultyBox.getItems().setAll(Difficulty.values());
         statusLabel.setWrapText(true);
         matchLabel.setWrapText(true);
-        Label ipLabel = new Label("내 IPv4: " + findLocalAddresses());
+        Label ipLabel = new Label("내 LAN IPv4: " + findLocalIpv4());
+        ipLabel.setId("p2p-local-ip");
         ipLabel.setWrapText(true);
 
         // AI-assisted code start (redesign)
@@ -311,30 +318,55 @@ public final class JavaFxP2pLobbyView {
         }
     }
 
-    private static String findLocalAddresses() {
+    // AI-assisted code start (P2P LAN address)
+    private static String findLocalIpv4() {
         try {
             var interfaces = NetworkInterface.getNetworkInterfaces();
             if (interfaces == null) {
-                return "주소를 확인할 수 없습니다.";
+                return "LAN 주소 없음";
             }
 
-            for (var network : Collections.list(interfaces)) {
-                if (!network.isUp() || network.isLoopback()) {
-                    continue;
-                }
-
-                for (var address : Collections.list(network.getInetAddresses())) {
-                    if (address instanceof Inet4Address
-                            && !address.isLoopbackAddress()
-                            && !address.isLinkLocalAddress()) {
-                        return address.getHostAddress();
-                    }
+            List<AdapterAddress> candidates = new ArrayList<>();
+            for (NetworkInterface network : Collections.list(interfaces)) {
+                if (network.isUp() && !network.isLoopback() && !network.isVirtual()) {
+                    network.inetAddresses().forEach(address -> candidates.add(
+                            new AdapterAddress(network.getName(), network.getDisplayName(), address)));
                 }
             }
-
-            return "LAN 주소 없음";
+            return selectLanIpv4(candidates);
         } catch (SocketException exception) {
             return "주소 조회 실패";
         }
     }
+
+    /** 활성 어댑터의 주소 중 Wi-Fi IPv4를 우선하고, 없으면 유선 LAN 주소를 고른다. */
+    static String selectLanIpv4(List<AdapterAddress> candidates) {
+        Inet4Address fallback = null;
+        for (AdapterAddress candidate : candidates) {
+            if (!(candidate.address() instanceof Inet4Address address)
+                    || address.isAnyLocalAddress() || address.isLoopbackAddress()
+                    || address.isLinkLocalAddress() || address.isMulticastAddress()) {
+                continue;
+            }
+
+            String name = candidate.name().toLowerCase(Locale.ROOT);
+            String description = (name + " " + candidate.displayName()).toLowerCase(Locale.ROOT);
+            // Windows의 Hamachi와 Hyper-V는 NetworkInterface.isVirtual()이 false일 수 있다.
+            if (VIRTUAL_ADAPTER_MARKERS.stream().anyMatch(description::contains)) {
+                continue;
+            }
+            if (name.startsWith("wireless") || name.startsWith("wlan") || name.startsWith("wlp")
+                    || description.contains("wi-fi") || description.contains("wifi")
+                    || description.contains("wireless") || description.contains("802.11")) {
+                return address.getHostAddress();
+            }
+            if (fallback == null) {
+                fallback = address;
+            }
+        }
+        return fallback == null ? "LAN 주소 없음" : fallback.getHostAddress();
+    }
+
+    record AdapterAddress(String name, String displayName, InetAddress address) { }
+    // AI-assisted code end
 }
