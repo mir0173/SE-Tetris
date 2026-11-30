@@ -10,6 +10,7 @@ public class GameSettings {
     private static final boolean DEFAULT_COLOR_BLIND_MODE = false;
     private static final Difficulty DEFAULT_DIFFICULTY = Difficulty.NORMAL;
     private static final boolean DEFAULT_REDUCED_EFFECTS = false; // AI-assisted (redesign)
+    private static final boolean DEFAULT_SOUND_ENABLED = true; // AI-assisted (sound)
     private static final Map<GameCommand, String> DEFAULT_KEY_BINDINGS = Map.of(
         GameCommand.MOVE_LEFT, "LEFT",
         GameCommand.MOVE_RIGHT, "RIGHT",
@@ -29,6 +30,7 @@ public class GameSettings {
     private final BattleKeyBindings battleKeyBindings; // AI-assisted (T17)
     private final boolean reducedEffects; // AI-assisted (redesign) 흔들림·낙하 장식 같은 연출을 줄인다
     private final boolean itemTutorialHidden; // AI-assisted (item tutorial) 1인 아이템 모드 시작 전 안내를 건너뛴다
+    private final boolean soundEnabled; // AI-assisted (sound) 배경음악·효과음을 켠다
 
     // AI-assisted code start
     /** 대전 키는 기본값을 쓴다 (대전 키가 생기기 전부터 쓰던 생성자) */
@@ -44,13 +46,14 @@ public class GameSettings {
 
     public GameSettings(WindowSize windowSize, Map<GameCommand, String> keyBindings, boolean colorBlindMode,
             Difficulty difficulty, BattleKeyBindings battleKeyBindings, boolean reducedEffects) {
-        this(windowSize, keyBindings, colorBlindMode, difficulty, battleKeyBindings, reducedEffects, false);
+        this(windowSize, keyBindings, colorBlindMode, difficulty, battleKeyBindings, reducedEffects, false,
+                DEFAULT_SOUND_ENABLED);
     }
 
-    // AI-assisted (item tutorial) 모든 값을 받는 생성자. 밖에서는 withItemTutorialHidden으로 바꾼다
+    // AI-assisted (item tutorial, sound) 모든 값을 받는 생성자. 밖에서는 withItemTutorialHidden·withSoundEnabled로 바꾼다
     private GameSettings(WindowSize windowSize, Map<GameCommand, String> keyBindings, boolean colorBlindMode,
             Difficulty difficulty, BattleKeyBindings battleKeyBindings, boolean reducedEffects,
-            boolean itemTutorialHidden) {
+            boolean itemTutorialHidden, boolean soundEnabled) {
         if (difficulty == null) {
             throw new NullPointerException("null difficulty");
         }
@@ -64,6 +67,7 @@ public class GameSettings {
         this.battleKeyBindings = battleKeyBindings;
         this.reducedEffects = reducedEffects;
         this.itemTutorialHidden = itemTutorialHidden;
+        this.soundEnabled = soundEnabled;
     }
     // AI-assisted code end
 
@@ -118,7 +122,19 @@ public class GameSettings {
     /** 아이템 안내 다시 보지 않기만 바꾼 새 설정을 만든다 (다른 값은 그대로) */
     public GameSettings withItemTutorialHidden(boolean hidden) {
         return new GameSettings(windowSize, keyBindings, colorBlindMode, difficulty, battleKeyBindings,
-                reducedEffects, hidden);
+                reducedEffects, hidden, soundEnabled);
+    }
+    // AI-assisted code end
+
+    // AI-assisted code start (sound)
+    public boolean isSoundEnabled() {
+        return soundEnabled;
+    }
+
+    /** 소리 켜기·끄기만 바꾼 새 설정을 만든다 (다른 값은 그대로) */
+    public GameSettings withSoundEnabled(boolean enabled) {
+        return new GameSettings(windowSize, keyBindings, colorBlindMode, difficulty, battleKeyBindings,
+                reducedEffects, itemTutorialHidden, enabled);
     }
     // AI-assisted code end
     // AI-assisted code end

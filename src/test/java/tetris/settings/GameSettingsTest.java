@@ -182,6 +182,48 @@ class GameSettingsTest {
     }
     // AI-assisted code end
 
+    // AI-assisted code start (sound)
+    @Test
+    void turnOnSoundByDefault() {
+        // given / when
+        GameSettings settings = GameSettings.defaults();
+
+        // then
+        assertTrue(settings.isSoundEnabled());
+    }
+
+    @Test
+    void turnOffSoundWithoutChangingOtherSettings() {
+        // given
+        GameSettings settings = new GameSettings(WindowSize.SMALL, GameSettings.getDefaultKeyBindings(), true,
+                Difficulty.EASY, BattleKeyBindings.defaults(), true).withItemTutorialHidden(true);
+
+        // when
+        GameSettings silent = settings.withSoundEnabled(false);
+
+        // then
+        assertFalse(silent.isSoundEnabled());
+        assertEquals(WindowSize.SMALL, silent.getWindowSize());
+        assertTrue(silent.isColorBlindMode());
+        assertEquals(Difficulty.EASY, silent.getDifficulty());
+        assertTrue(silent.isReducedEffects());
+        assertTrue(silent.isItemTutorialHidden());
+        assertTrue(settings.isSoundEnabled()); // 원래 설정은 그대로 (불변)
+    }
+
+    @Test
+    void keepSoundWhenHidingItemTutorial() {
+        // given
+        GameSettings silent = GameSettings.defaults().withSoundEnabled(false);
+
+        // when
+        GameSettings hidden = silent.withItemTutorialHidden(true);
+
+        // then
+        assertFalse(hidden.isSoundEnabled());
+    }
+    // AI-assisted code end
+
     private static void assertSameBattleKeys(BattleKeyBindings expected, BattleKeyBindings actual) {
         assertEquals(expected.getFirstPlayerKeys(), actual.getFirstPlayerKeys());
         assertEquals(expected.getSecondPlayerKeys(), actual.getSecondPlayerKeys());

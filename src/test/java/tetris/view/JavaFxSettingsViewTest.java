@@ -1040,6 +1040,22 @@ class JavaFxSettingsViewTest {
         });
     }
 
+    // AI-assisted code start (sound)
+    @Test
+    void keepSoundOffWhenChangingOtherSettings() throws Exception {
+        runOnFxThread(() -> {
+            // given: 소리를 끈 설정
+            JavaFxSettingsView view = createView(GameSettings.defaults().withSoundEnabled(false));
+
+            // when: 화면 크기를 바꾼다
+            editCurrentRow(view, KeyCode.RIGHT);
+
+            // then
+            assertFalse(getLastChange().isSoundEnabled());
+        });
+    }
+    // AI-assisted code end
+
     // ---------- 대전 키 설정 줄 (T17) ----------
 
     @Test

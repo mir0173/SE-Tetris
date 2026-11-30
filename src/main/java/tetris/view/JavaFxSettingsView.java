@@ -481,7 +481,8 @@ public class JavaFxSettingsView {
             boolean colorBlindMode, Difficulty difficulty, boolean reducedEffects) {
         return new GameSettings(windowSize, keyBindings, colorBlindMode, difficulty,
             settings.getBattleKeyBindings(), reducedEffects)
-            .withItemTutorialHidden(settings.isItemTutorialHidden()); // AI-assisted (item tutorial)
+            .withItemTutorialHidden(settings.isItemTutorialHidden()) // AI-assisted (item tutorial)
+            .withSoundEnabled(settings.isSoundEnabled()); // AI-assisted (sound)
     }
 
     // 값 바꾸기 중(Enter 확정 전)에는 화면에만 보이고 알리지(저장하지) 않는다
