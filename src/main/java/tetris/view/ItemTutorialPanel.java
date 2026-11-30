@@ -10,6 +10,7 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -114,13 +115,22 @@ public final class ItemTutorialPanel extends VBox {
             hideBox.setId(HIDE_ID);
             actions.getChildren().add(0, hideBox);
             hints.add(HIDE_TEXT, "SPACE");
+            // 키를 놓을 때 한 번만 전환하고, 포커스된 시작 버튼으로 Space를 보내지 않는다.
+            addEventFilter(KeyEvent.ANY, event -> {
+                if (event.getCode() == KeyCode.SPACE) {
+                    if (event.getEventType() == KeyEvent.KEY_RELEASED) {
+                        hideBox.fire();
+                    }
+                    event.consume();
+                }
+            });
         } else {
             hideBox = null;
         }
         hints.getStyleClass().add("item-tutorial-hints");
         getChildren().addAll(actions, hints);
 
-        // Enter·ESC는 이 카드에서 처리하고 뒤의 화면으로 넘기지 않는다 (Space는 체크박스가 받는다)
+        // Enter와 ESC는 이 카드에서 처리하고 뒤의 화면으로 넘기지 않는다.
         addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             switch (event.getCode()) {
                 case ENTER -> {

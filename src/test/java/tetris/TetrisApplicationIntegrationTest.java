@@ -31,6 +31,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Spinner;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -38,6 +39,8 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 import javafx.stage.Window;
 
+import tetris.battle.BattleMode;
+import tetris.model.Difficulty;
 import tetris.model.GameKind;
 import tetris.model.GameMode;
 import tetris.persistence.FileScoreRepository;
@@ -316,7 +319,14 @@ class TetrisApplicationIntegrationTest {
         onFx(() -> {
             // given: 안내에서 다시 보지 않기를 고르고 시작한다
             clickButton("아이템 모드 시작");
-            ((CheckBox) stage.getScene().lookup("#" + ItemTutorialPanel.HIDE_ID)).setSelected(true);
+            CheckBox hide = (CheckBox) stage.getScene().lookup("#" + ItemTutorialPanel.HIDE_ID);
+            assertEquals(ItemTutorialPanel.START_ID, stage.getScene().getFocusOwner().getId());
+            pressKeyOnFocused(KeyCode.SPACE);
+            assertTrue(hide.isSelected());
+            assertNull(stage.getScene().lookup("#game-board"));
+            pressKeyOnFocused(KeyCode.SPACE);
+            assertFalse(hide.isSelected());
+            pressKeyOnFocused(KeyCode.SPACE);
             pressKeyOnFocused(KeyCode.ENTER);
             pressKey(KeyCode.ESCAPE); // 메뉴로
 
@@ -375,22 +385,48 @@ class TetrisApplicationIntegrationTest {
     }
 
     @Test
-    void goBackToBattleSetupFromItemTutorial() throws Exception {
+    void keepBattleSelectionWhenReturningFromItemTutorial() throws Exception {
         onFx(() -> {
-            // given
             clickButton("로컬 대전");
-            @SuppressWarnings("unchecked")
-            var modeBox = (ComboBox<tetris.battle.BattleMode>) stage.getScene().lookup("#battle-mode");
-            modeBox.setValue(tetris.battle.BattleMode.ITEM);
+            selectBattleOption("battle-mode", BattleMode.ITEM);
+            selectBattleOption("battle-difficulty", Difficulty.HARD);
             clickButton("게임 시작");
 
-            // when
             pressKeyOnFocused(KeyCode.ESCAPE);
 
-            // then: 모드 선택 화면으로 돌아간다
-            assertNotNull(stage.getScene().lookup("#battle-mode"));
+            assertEquals(BattleMode.ITEM, ((ComboBox<?>) stage.getScene().lookup("#battle-mode")).getValue());
+            assertEquals(Difficulty.HARD, ((ComboBox<?>) stage.getScene().lookup("#battle-difficulty")).getValue());
             return null;
         });
+    }
+
+    @Test
+    void keepBattleSelectionAndRefreshKeyGuideAfterChangingKeys() throws Exception {
+        onFx(() -> {
+            clickButton("로컬 대전");
+            selectBattleOption("battle-difficulty", Difficulty.HARD);
+            selectBattleOption("battle-game", GameKind.PUYO);
+            selectBattleOption("battle-mode", BattleMode.TIME_LIMIT);
+            ((Spinner<?>) stage.getScene().lookup("#battle-duration")).decrement(3);
+
+            ((Button) stage.getScene().lookup("#battle-key-settings")).fire();
+            pressKey(KeyCode.ENTER);
+            pressKey(KeyCode.Q);
+            ((Button) stage.getScene().lookup("#battle-key-back")).fire();
+
+            assertEquals(BattleMode.TIME_LIMIT, ((ComboBox<?>) stage.getScene().lookup("#battle-mode")).getValue());
+            assertEquals(Difficulty.HARD, ((ComboBox<?>) stage.getScene().lookup("#battle-difficulty")).getValue());
+            assertEquals(GameKind.PUYO, ((ComboBox<?>) stage.getScene().lookup("#battle-game")).getValue());
+            assertEquals(90, ((Spinner<?>) stage.getScene().lookup("#battle-duration")).getValue());
+            assertTrue(stage.getScene().lookup("#battle-key-guide").lookupAll("." + SettingsRow.KEYCAP_STYLE_CLASS)
+                    .stream().anyMatch(node -> node instanceof Label label && "Q".equals(label.getText())));
+            return null;
+        });
+    }
+
+    private void selectBattleOption(String id, Enum<?> value) {
+        ComboBox<?> options = (ComboBox<?>) stage.getScene().lookup("#" + id);
+        options.getSelectionModel().select(options.getItems().indexOf(value));
     }
 
     // 키보드 포커스가 있는 노드에 키를 보낸다 (안내 카드는 시작 버튼에 포커스를 두고 키를 받는다)
@@ -398,6 +434,7 @@ class TetrisApplicationIntegrationTest {
         Node target = stage.getScene().getFocusOwner();
         assertNotNull(target, "포커스가 있는 노드가 없음");
         Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", keyCode, false, false, false, false));
+        Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", keyCode, false, false, false, false));
     }
     // AI-assisted code end
 
