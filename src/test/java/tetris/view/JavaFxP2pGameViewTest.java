@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -274,6 +275,32 @@ class JavaFxP2pGameViewTest {
             }
         });
     }
+
+    // AI-assisted code start (sound)
+    @Test
+    void reportLineClearsOfLocalBoardOnly() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxP2pGameView view = createView(false, () -> { });
+            List<Integer> reported = new ArrayList<>();
+            view.setOnLocalLineClear(reported::add);
+            view.getLocalView().render(lineSnapshot(GameStatus.PLAYING, List.of()));
+            view.renderRemote(lineSnapshot(GameStatus.PLAYING, List.of()));
+
+            // when: 상대가 2줄, 내가 1줄을 지운다
+            view.renderRemote(lineSnapshot(GameStatus.CLEARING, List.of(18, 19)));
+            view.getLocalView().render(lineSnapshot(GameStatus.CLEARING, List.of(19)));
+
+            // then: 내 보드만 알린다 (상대 PC가 자기 소리를 낸다)
+            assertEquals(List.of(1), reported);
+        });
+    }
+
+    private static GameSnapshot lineSnapshot(GameStatus status, List<Integer> clearingRows) {
+        return new GameSnapshot(new int[BOARD_ROWS][BOARD_COLUMNS], List.of(PieceType.T), null, 0L, status,
+                1_000L, null, null, clearingRows, Map.of(), List.of());
+    }
+    // AI-assisted code end
 
     private static Label stamp(JavaFxP2pGameView view, String panelId) {
         Label stamp = (Label) view.getScene().lookup(panelId).lookup("#" + JavaFxGameView.RESULT_STAMP_ID);

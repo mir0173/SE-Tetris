@@ -406,6 +406,65 @@ class JavaFxGameViewTest {
     }
     // AI-assisted code end
 
+    // AI-assisted code start (sound) 줄 삭제 소리를 낼 때 쓰는 알림
+    @Test
+    void reportClearedLineCountOncePerClear() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            List<Integer> reported = new ArrayList<>();
+            view.setOnLineClear(reported::add);
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+
+            // when: 4줄 삭제 연출이 시작되고, 연출 중에 화면이 몇 번 더 그려진다
+            view.render(clearingSnapshot(4));
+            view.render(clearingSnapshot(4));
+
+            // then: 시작할 때 한 번만
+            assertEquals(List.of(4), reported);
+        });
+    }
+
+    @Test
+    void reportEveryPuyoChainStep() throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            List<Integer> reported = new ArrayList<>();
+            view.setOnLineClear(reported::add);
+            view.render(puyoSnapshot(GameStatus.PLAYING, 0));
+
+            // when: 1연쇄 → 2연쇄 → 3연쇄
+            view.render(puyoSnapshot(GameStatus.CLEARING, 1));
+            view.render(puyoSnapshot(GameStatus.CLEARING, 2));
+            view.render(puyoSnapshot(GameStatus.CLEARING, 3));
+
+            // then: 연쇄마다 (1연쇄도 소리는 낸다)
+            assertEquals(List.of(1, 2, 3), reported);
+        });
+    }
+
+    @Test
+    void reportLineClearEvenWhenEffectsAreReduced() throws Exception {
+        runOnFxThread(() -> {
+            // given: 효과 줄이기 (소리는 연출이 아니다)
+            JavaFxGameView view = JavaFxGameView.createEmbedded(new GameSettings(WindowSize.MEDIUM,
+                    GameSettings.getDefaultKeyBindings(), false, Difficulty.NORMAL,
+                    tetris.settings.BattleKeyBindings.defaults(), true));
+            List<Integer> reported = new ArrayList<>();
+            view.setOnLineClear(reported::add);
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+
+            // when
+            view.render(clearingSnapshot(2));
+
+            // then
+            assertEquals(List.of(2), reported);
+            assertFalse(view.isBoardShaking());
+        });
+    }
+    // AI-assisted code end
+
     private static GameSnapshot puyoSnapshot(GameStatus status, int chain) {
         int[][] cells = new int[GameKind.PUYO.height()][GameKind.PUYO.width()];
         java.util.Set<Position> clearing = status == GameStatus.CLEARING

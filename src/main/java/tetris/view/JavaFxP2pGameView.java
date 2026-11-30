@@ -1,6 +1,7 @@
 package tetris.view;
 
 import java.util.Locale;
+import java.util.function.IntConsumer;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -168,6 +169,13 @@ public final class JavaFxP2pGameView {
     // AI-assisted code end
 
     public GameView getLocalView() { return localView; }
+
+    // AI-assisted code start (sound)
+    /** 내 보드에서 줄 삭제가 시작되면 알린다. 상대 보드는 소리를 내지 않는다 (두 PC가 각자 자기 소리만) */
+    public void setOnLocalLineClear(IntConsumer onLineClear) {
+        localView.setOnLineClear(onLineClear);
+    }
+    // AI-assisted code end
     public Scene getScene() { return scene; }
     public void setStatus(String text) { status.setText(text); }
 

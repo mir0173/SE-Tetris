@@ -96,7 +96,8 @@ public class FileSettingsRepository implements SettingsRepository {
                         createKeyNameMap(battleKeys.getSecondPlayerKeys()),
                         createKeyNameMap(battleKeys.getSharedKeys())),
                 settings.isReducedEffects(),
-                settings.isItemTutorialHidden()); // AI-assisted (item tutorial)
+                settings.isItemTutorialHidden(), // AI-assisted (item tutorial)
+                settings.isSoundEnabled()); // AI-assisted (sound)
     }
 
     // 명령 → 키 이름 Map을 JSON에 쓸 문자열 Map으로 바꾼다
@@ -118,7 +119,8 @@ public class FileSettingsRepository implements SettingsRepository {
                 data.difficulty == null ? GameSettings.getDefaultDifficulty() : data.difficulty,
                 createBattleKeyBindings(data.battleKeyBindings),
                 data.reducedEffects) // AI-assisted (redesign) 값이 없는 예전 파일이면 false(꺼짐)
-                .withItemTutorialHidden(data.itemTutorialHidden); // AI-assisted (item tutorial) 없으면 false(보여 줌)
+                .withItemTutorialHidden(data.itemTutorialHidden) // AI-assisted (item tutorial) 없으면 false(보여 줌)
+                .withSoundEnabled(data.soundEnabled == null || data.soundEnabled); // AI-assisted (sound) 없으면 켜짐
     }
 
     // 저장된 대전 키를 묶음마다 기본값과 합친다. 대전 키가 없는 예전 파일이면 기본값을 쓴다.
@@ -235,11 +237,12 @@ public class FileSettingsRepository implements SettingsRepository {
         private final BattleKeyData battleKeyBindings; // AI-assisted
         private final boolean reducedEffects; // AI-assisted (redesign)
         private final boolean itemTutorialHidden; // AI-assisted (item tutorial)
+        private final Boolean soundEnabled; // AI-assisted (sound) 예전 파일에는 없으므로(null) 켜짐으로 읽는다
 
         // AI-assisted code start
         private SettingsData(WindowSize windowSize, Map<String, String> keyBindings, boolean colorBlindMode,
                 Difficulty difficulty, BattleKeyData battleKeyBindings, boolean reducedEffects,
-                boolean itemTutorialHidden) {
+                boolean itemTutorialHidden, Boolean soundEnabled) {
             this.windowSize = windowSize;
             this.keyBindings = keyBindings;
             this.colorBlindMode = colorBlindMode;
@@ -247,6 +250,7 @@ public class FileSettingsRepository implements SettingsRepository {
             this.battleKeyBindings = battleKeyBindings;
             this.reducedEffects = reducedEffects;
             this.itemTutorialHidden = itemTutorialHidden;
+            this.soundEnabled = soundEnabled;
         }
         // AI-assisted code end
     }

@@ -29,6 +29,13 @@
             <version>${javafx.version}</version>
         </dependency>
 
+        <!-- 배경음악(MediaPlayer)과 효과음(AudioClip) -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-media</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
@@ -54,6 +61,8 @@
                     <argLine>@{argLine} -Xmx128m</argLine>
                     <systemPropertyVariables>
                         <javafx.cachedir>${project.build.directory}/javafx-cache</javafx.cachedir>
+                        <!-- 테스트 중에는 실제 소리를 내지 않는다 (앱 통합 테스트가 음악을 틀지 않게) -->
+                        <tetris.sound>off</tetris.sound>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>

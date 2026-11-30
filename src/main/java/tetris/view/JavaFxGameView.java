@@ -2,7 +2,9 @@ package tetris.view;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -128,6 +130,7 @@ public class JavaFxGameView implements GameView {
     private ParallelTransition popupAnimation; // AI-assisted (redesign)
     private GameStatus lastStatus; // AI-assisted (redesign) 바로 전 그림의 상태 (줄 삭제 시작·끝을 알아내려고)
     private int lastChain; // AI-assisted (redesign) 바로 전 그림의 뿌요 연쇄 수 (연쇄가 이어지는 것을 알아내려고)
+    private IntConsumer onLineClear = size -> { }; // AI-assisted (sound) 줄 삭제(연쇄)가 시작될 때 알릴 곳 (줄 수 또는 연쇄 수)
     private VBox garbagePanel; // AI-assisted (redesign) ATTACK 칸 (대전 화면에서만 보임)
     private PauseTransition attackFlash; // AI-assisted (redesign)
     private int lastPendingRows; // AI-assisted (redesign)
@@ -232,11 +235,15 @@ public class JavaFxGameView implements GameView {
                 : clearing && puyo.chain() > lastChain;
         lastStatus = status;
         lastChain = puyo == null ? 0 : puyo.chain();
-        if (!clearStarted || !effectsEnabled) {
+        if (!clearStarted) {
+            return;
+        }
+        int size = puyo == null ? snapshot.getClearingRows().size() : puyo.chain();
+        onLineClear.accept(size); // AI-assisted (sound) 소리는 연출이 아니므로 효과 줄이기와 상관없이 알린다
+        if (!effectsEnabled) {
             return;
         }
 
-        int size = puyo == null ? snapshot.getClearingRows().size() : puyo.chain();
         String name = puyo == null ? findClearName(size) : size >= MIN_SHAKE_SIZE ? size + " CHAIN" : null;
         if (name != null) {
             scorePopup.setText(name);
@@ -362,6 +369,16 @@ public class JavaFxGameView implements GameView {
         int colorIndex = value == Board.GARBAGE_CELL ? -1 : value - 1;
         renderer.drawPuyo(graphics, x, y, cell, colorIndex, clearing); // AI-assisted (redesign)
     }
+
+    // AI-assisted code start (sound)
+    /**
+     * 줄 삭제가 시작될 때마다(뿌요는 연쇄 수가 늘 때마다) 지운 줄 수나 연쇄 수를 알린다. 줄 삭제 소리를 내는 데 쓴다.
+     * P2P 상대 화면처럼 소리를 내지 않을 화면에서는 부르지 않는다.
+     */
+    public void setOnLineClear(IntConsumer onLineClear) {
+        this.onLineClear = Objects.requireNonNull(onLineClear, "onLineClear");
+    }
+    // AI-assisted code end
 
     // AI-assisted code start (p2p result)
     /** 대전 결과 도장의 종류. 글자는 도장에 찍히는 말, 스타일 클래스는 색(이김 파랑, 짐 빨강, 무승부 먹)을 정한다 */

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -146,6 +147,14 @@ public final class JavaFxBattleView {
     public GameView getFirstPlayerView() {
         return firstPanel;
     }
+
+    // AI-assisted code start (sound)
+    /** 두 플레이어 보드 어느 쪽이든 줄 삭제가 시작되면 지운 줄 수(뿌요는 연쇄 수)를 알린다 */
+    public void setOnLineClear(IntConsumer onLineClear) {
+        firstPanel.board.setOnLineClear(onLineClear);
+        secondPanel.board.setOnLineClear(onLineClear);
+    }
+    // AI-assisted code end
 
     public GameView getSecondPlayerView() {
         return secondPanel;

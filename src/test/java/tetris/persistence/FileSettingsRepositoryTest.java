@@ -581,6 +581,41 @@ class FileSettingsRepositoryTest {
         assertTrue(loaded.isReducedEffects());
     }
 
+    // AI-assisted code start (sound)
+    @Test
+    void saveAndLoadSoundOff() throws IOException {
+        // given
+        GameSettings settings = GameSettings.defaults().withSoundEnabled(false);
+
+        // when
+        repository.save(settings);
+        GameSettings loaded = new FileSettingsRepository(settingsFile).load();
+
+        // then
+        assertFalse(loaded.isSoundEnabled());
+        assertSameSettings(settings, loaded);
+    }
+
+    @Test
+    void turnOnSoundWhenFileHasNoSuchValue() throws IOException {
+        // given: 소리 설정이 생기기 전에 저장된 설정 파일
+        Files.writeString(settingsFile, """
+                {
+                  "windowSize": "LARGE",
+                  "itemTutorialHidden": true
+                }
+                """);
+
+        // when
+        GameSettings loaded = repository.load();
+
+        // then: 소리는 켜고, 다른 값은 그대로
+        assertTrue(loaded.isSoundEnabled());
+        assertEquals(WindowSize.LARGE, loaded.getWindowSize());
+        assertTrue(loaded.isItemTutorialHidden());
+    }
+    // AI-assisted code end
+
     private static void assertSameBattleKeys(BattleKeyBindings expected, BattleKeyBindings actual) {
         assertEquals(expected.getFirstPlayerKeys(), actual.getFirstPlayerKeys());
         assertEquals(expected.getSecondPlayerKeys(), actual.getSecondPlayerKeys());
@@ -609,6 +644,7 @@ class FileSettingsRepositoryTest {
         assertEquals(expected.getDifficulty(), actual.getDifficulty());
         assertEquals(expected.isReducedEffects(), actual.isReducedEffects());
         assertEquals(expected.isItemTutorialHidden(), actual.isItemTutorialHidden());
+        assertEquals(expected.isSoundEnabled(), actual.isSoundEnabled()); // AI-assisted (sound)
     }
 
     /**
