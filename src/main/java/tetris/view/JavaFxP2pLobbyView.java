@@ -62,11 +62,14 @@ public final class JavaFxP2pLobbyView {
     private final Label remoteReadyLabel = new Label("상대: 대기");
     private final Label matchLabel = new Label();
     private final Scene scene;
+    private final boolean colorBlindMode;
 
+    private Stage itemGuideStage;
     private P2pLobbyController controller;
     private boolean rendering;
 
-    public JavaFxP2pLobbyView() {
+    public JavaFxP2pLobbyView(boolean colorBlindMode) {
+        this.colorBlindMode = colorBlindMode;
         addressField.setId("p2p-address");
         portField.setId("p2p-port");
         hostButton.setId("p2p-host");
@@ -238,7 +241,7 @@ public final class JavaFxP2pLobbyView {
     // AI-assisted code start (item tutorial)
     /**
      * 아이템 안내를 대기실 위 작은 창으로 띄운다. 창이 떠 있는 동안에도 연결과 대기실 갱신은 계속된다.
-     * 두 사람이 모두 '게임 시작'을 눌러야 시작하므로, 안내를 보는 동안 경기가 먼저 시작되지 않는다.
+     * 양쪽이 준비를 마쳐 경기를 시작하면 설명 창을 닫는다.
      */
     private void showItemGuide() {
         Stage guide = new Stage();
@@ -246,15 +249,25 @@ public final class JavaFxP2pLobbyView {
             guide.initOwner(scene.getWindow());
             guide.initModality(Modality.WINDOW_MODAL);
         }
-        ItemTutorialPanel panel = new ItemTutorialPanel(false, false, "닫기", hide -> guide.close(), guide::close);
+        ItemTutorialPanel panel = new ItemTutorialPanel(colorBlindMode, false, "닫기",
+                hide -> closeItemGuide(), this::closeItemGuide);
         StackPane root = new StackPane(panel);
         root.setPadding(new Insets(PADDING));
         Scene guideScene = new Scene(root);
         Theme.apply(guideScene);
         guide.setTitle("아이템 설명");
         guide.setScene(guideScene);
+        guide.setOnHidden(event -> itemGuideStage = null);
+        itemGuideStage = guide;
         guide.show();
         panel.focusStart();
+    }
+
+    /** 경기로 넘어가기 전에 대기실의 설명 창을 닫는다. */
+    public void closeItemGuide() {
+        if (itemGuideStage != null) {
+            itemGuideStage.close();
+        }
     }
     // AI-assisted code end
 

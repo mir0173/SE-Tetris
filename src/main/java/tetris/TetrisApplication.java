@@ -145,7 +145,7 @@ public class TetrisApplication extends Application {
 
     private void showP2pLobby(Stage stage) {
         closeP2pLobby();
-        JavaFxP2pLobbyView view = new JavaFxP2pLobbyView();
+        JavaFxP2pLobbyView view = new JavaFxP2pLobbyView(currentSettings.isColorBlindMode());
         restorePeerAddress(view);
         P2pLobbyController controller = new P2pLobbyController(
                 Platform::runLater, state -> {
@@ -204,6 +204,7 @@ public class TetrisApplication extends Application {
     }
 
     private void startP2pBattle(Stage stage, JavaFxP2pLobbyView lobbyView, MatchStart start) {
+        lobbyView.closeItemGuide();
         closeP2pBattle();
         JavaFxP2pGameView view = new JavaFxP2pGameView(currentSettings,
                 () -> p2pBattleController.requestReturnToLobby());
@@ -350,9 +351,16 @@ public class TetrisApplication extends Application {
     /** 로컬 대전 모드 선택 화면을 보인다 */
     private void showBattleSetup(Stage stage) {
         JavaFxBattleSetupView setupView = new JavaFxBattleSetupView(currentSettings,
-                battleSettings -> startLocalBattleFromSetup(stage, battleSettings), // AI-assisted (item tutorial)
-                () -> showBattleKeySettings(stage, () -> showBattleSetup(stage)),
+                (view, battleSettings) -> startLocalBattleFromSetup(stage, view, battleSettings),
+                view -> showBattleKeySettings(stage, () -> {
+                    view.refreshKeyGuide(currentSettings.getBattleKeyBindings());
+                    showBattleSetup(stage, view);
+                }),
                 () -> showStartMenu(stage));
+        showBattleSetup(stage, setupView);
+    }
+
+    private void showBattleSetup(Stage stage, JavaFxBattleSetupView setupView) {
         stage.setTitle("로컬 대전");
         stage.setScene(setupView.getScene());
         stage.sizeToScene();
@@ -360,23 +368,23 @@ public class TetrisApplication extends Application {
         setupView.focusStartButton();
     }
 
-    /**
-     * 한 창에서 두 사람이 키보드를 나눠 쓰는 대전을 시작한다.
-     * 게임·컨트롤러를 두 벌 만들고, MatchManager가 공격 전달·일시정지 맞추기·승패 판정을 맡는다.
-     * 대전 결과는 스코어보드에 기록하지 않는다.
-     */
     // AI-assisted code start (item tutorial)
     // 아이템 대전이면 시작 전에 아이템 안내를 보여 준다 (대전은 매번, 다시 보지 않기 없음). 뒤로 가면 모드 선택으로
-    private void startLocalBattleFromSetup(Stage stage, BattleSettings battleSettings) {
+    private void startLocalBattleFromSetup(Stage stage, JavaFxBattleSetupView setupView, BattleSettings battleSettings) {
         if (battleSettings.mode() == BattleMode.ITEM) {
             showItemTutorial(stage, false, () -> startLocalBattle(stage, battleSettings),
-                    () -> showBattleSetup(stage));
+                    () -> showBattleSetup(stage, setupView));
             return;
         }
         startLocalBattle(stage, battleSettings);
     }
     // AI-assisted code end
 
+    /**
+     * 한 창에서 두 사람이 키보드를 나눠 쓰는 대전을 시작한다.
+     * 게임·컨트롤러를 두 벌 만들고, MatchManager가 공격 전달·일시정지 맞추기·승패 판정을 맡는다.
+     * 대전 결과는 스코어보드에 기록하지 않는다.
+     */
     private void startLocalBattle(Stage stage, BattleSettings battleSettings) {
         closeLocalBattle();
         JavaFxBattleView view = new JavaFxBattleView(currentSettings,

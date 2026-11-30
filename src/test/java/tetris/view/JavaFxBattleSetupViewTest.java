@@ -12,6 +12,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -358,19 +359,21 @@ class JavaFxBattleSetupViewTest {
     void rejectNullArguments() throws Exception {
         runOnFxThread(() -> {
             // given
-            Consumer<BattleSettings> start = settings -> {
+            BiConsumer<JavaFxBattleSetupView, BattleSettings> start = (view, settings) -> {
+            };
+            Consumer<JavaFxBattleSetupView> openKeys = view -> {
             };
             Runnable none = () -> {
             };
 
             // when & then
-            assertThrows(NullPointerException.class, () -> new JavaFxBattleSetupView(null, start, none, none));
+            assertThrows(NullPointerException.class, () -> new JavaFxBattleSetupView(null, start, openKeys, none));
             assertThrows(NullPointerException.class,
-                    () -> new JavaFxBattleSetupView(GameSettings.defaults(), null, none, none));
+                    () -> new JavaFxBattleSetupView(GameSettings.defaults(), null, openKeys, none));
             assertThrows(NullPointerException.class,
                     () -> new JavaFxBattleSetupView(GameSettings.defaults(), start, null, none));
             assertThrows(NullPointerException.class,
-                    () -> new JavaFxBattleSetupView(GameSettings.defaults(), start, none, null));
+                    () -> new JavaFxBattleSetupView(GameSettings.defaults(), start, openKeys, null));
         });
     }
 
@@ -383,8 +386,8 @@ class JavaFxBattleSetupViewTest {
         private final JavaFxBattleSetupView view;
 
         private Fixture(GameSettings settings) {
-            view = new JavaFxBattleSetupView(settings, started::add, keySettingsCount::incrementAndGet,
-                    backCount::incrementAndGet);
+            view = new JavaFxBattleSetupView(settings, (setup, selection) -> started.add(selection),
+                    setup -> keySettingsCount.incrementAndGet(), backCount::incrementAndGet);
         }
 
         @SuppressWarnings("unchecked")

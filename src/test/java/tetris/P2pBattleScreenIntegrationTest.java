@@ -35,10 +35,12 @@ import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import tetris.battle.BattleMode;
 import tetris.battle.BattleSettings;
 import tetris.model.GameKind;
+import tetris.view.ItemTutorialPanel;
 
 // AI-assisted code start
 @ResourceLock(Resources.SYSTEM_PROPERTIES)
@@ -324,6 +326,40 @@ class P2pBattleScreenIntegrationTest {
                     false, false, false, false));
             return score(stage, "p2p-local-panel");
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void closeItemGuideWhenOpponentStartsItemMatch(boolean hostOpensGuide) throws Exception {
+        connectPeers();
+        onFx(() -> {
+            ComboBox<?> mode = (ComboBox<?>) hostStage.getScene().lookup("#p2p-mode");
+            mode.getSelectionModel().select(mode.getItems().indexOf(BattleMode.ITEM));
+            return null;
+        });
+        await(() -> button(hostStage, "p2p-item-guide").isVisible()
+                && button(clientStage, "p2p-item-guide").isVisible());
+
+        Stage guideOwner = hostOpensGuide ? hostStage : clientStage;
+        Stage opponent = hostOpensGuide ? clientStage : hostStage;
+        Stage guide = onFx(() -> {
+            button(guideOwner, "p2p-ready").fire();
+            button(guideOwner, "p2p-item-guide").fire();
+            return Window.getWindows().stream().filter(Stage.class::isInstance).map(Stage.class::cast)
+                    .filter(window -> window.getOwner() == guideOwner)
+                    .filter(window -> window.getScene().lookup("#" + ItemTutorialPanel.ID) != null)
+                    .findFirst().orElseThrow();
+        });
+        try {
+            onFx(() -> { button(opponent, "p2p-ready").fire(); return null; });
+            await(() -> hostStage.getScene().lookup("#p2p-local-panel") != null
+                    && clientStage.getScene().lookup("#p2p-local-panel") != null);
+            assertFalse(onFx(guide::isShowing), "경기가 시작되면 아이템 설명 창이 닫혀야 합니다.");
+            System.out.printf("[P2P 아이템 안내] %s가 설명을 열어 둔 채 경기 시작 시 자동 닫기 PASS%n",
+                    hostOpensGuide ? "HOST" : "CLIENT");
+        } finally {
+            onFx(() -> { guide.close(); return null; });
+        }
     }
 
     private void connectPeers() throws Exception {

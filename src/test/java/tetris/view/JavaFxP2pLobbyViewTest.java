@@ -19,8 +19,11 @@ import java.util.function.Predicate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import javafx.application.Platform;
+import javafx.scene.canvas.Canvas;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -29,6 +32,7 @@ import javafx.stage.Window;
 import tetris.battle.BattleMode;
 import tetris.battle.BattleSettings;
 import tetris.model.Difficulty;
+import tetris.model.PieceType;
 import tetris.network.LobbyState;
 import tetris.network.MatchStart;
 import tetris.network.P2pLobbyController;
@@ -148,7 +152,7 @@ class JavaFxP2pLobbyViewTest {
     }
 
     private static final class Endpoint {
-        private final JavaFxP2pLobbyView view = new JavaFxP2pLobbyView();
+        private final JavaFxP2pLobbyView view = new JavaFxP2pLobbyView(false);
         private final BlockingQueue<LobbyState> states = new LinkedBlockingQueue<>();
         private final BlockingQueue<MatchStart> starts = new LinkedBlockingQueue<>();
         private final P2pLobbyController controller = new P2pLobbyController(Platform::runLater,
@@ -207,7 +211,7 @@ class JavaFxP2pLobbyViewTest {
     void showItemGuideButtonOnlyInItemMode() throws Exception {
         onFx(() -> {
             // given
-            JavaFxP2pLobbyView view = new JavaFxP2pLobbyView();
+            JavaFxP2pLobbyView view = new JavaFxP2pLobbyView(false);
             Button guide = (Button) view.getScene().lookup("#p2p-item-guide");
 
             // when / then: 일반 모드에서는 숨김
@@ -221,11 +225,12 @@ class JavaFxP2pLobbyViewTest {
         });
     }
 
-    @Test
-    void openItemTutorialWindowFromLobbyAndCloseIt() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void openItemTutorialWithLobbyPaletteAndCloseIt(boolean colorBlindMode) throws Exception {
         onFx(() -> {
             // given: 아이템 모드 대기실
-            JavaFxP2pLobbyView view = new JavaFxP2pLobbyView();
+            JavaFxP2pLobbyView view = new JavaFxP2pLobbyView(colorBlindMode);
             view.render(lobbyState(BattleMode.ITEM));
 
             // when: 아이템 설명 버튼
@@ -236,9 +241,17 @@ class JavaFxP2pLobbyViewTest {
                     .filter(window -> window.getScene() != null
                             && window.getScene().lookup("#" + ItemTutorialPanel.ID) != null)
                     .findFirst().orElseThrow();
-            assertNull(guide.getScene().lookup("#" + ItemTutorialPanel.HIDE_ID));
-            ((Button) guide.getScene().lookup("#" + ItemTutorialPanel.START_ID)).fire();
-            assertFalse(guide.isShowing());
+            try {
+                assertNull(guide.getScene().lookup("#" + ItemTutorialPanel.HIDE_ID));
+                var row = guide.getScene().lookup("#item-tutorial-LINE_CLEAR");
+                Canvas picture = (Canvas) row.lookup(".item-picture");
+                var expected = new BlockRenderer(colorBlindMode).colorOf(PieceType.T);
+                assertEquals(expected, picture.snapshot(null, null).getPixelReader().getColor(12, 42));
+                ((Button) guide.getScene().lookup("#" + ItemTutorialPanel.START_ID)).fire();
+                assertFalse(guide.isShowing());
+            } finally {
+                guide.hide();
+            }
             return null;
         });
     }

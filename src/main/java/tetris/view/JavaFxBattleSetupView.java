@@ -2,6 +2,7 @@ package tetris.view;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.Map;
 
@@ -57,7 +58,8 @@ public final class JavaFxBattleSetupView {
     private final Button startButton = new Button("게임 시작");
     private final Button keySettingsButton = new Button("대전 키 설정");
     private final Button backButton = new Button("뒤로");
-    private final Consumer<BattleSettings> onStart;
+    private final GridPane keyGuide = new GridPane();
+    private final BiConsumer<JavaFxBattleSetupView, BattleSettings> onStart;
     private final Runnable onBack;
     private final Scene scene;
 
@@ -65,12 +67,12 @@ public final class JavaFxBattleSetupView {
      * 모드 선택 화면을 만든다.
      *
      * @param settings          현재 설정 (난이도 처음 값과 대전 키 안내에 사용)
-     * @param onStart           게임 시작 시 고른 대전 설정을 받을 동작
-     * @param onOpenKeySettings '대전 키 설정' 버튼을 눌렀을 때 실행할 동작
+     * @param onStart           설정 화면과 선택한 대전 설정을 받아 경기를 시작할 동작
+     * @param onOpenKeySettings 현재 화면을 받아 대전 키 설정을 여는 동작
      * @param onBack            뒤로 갈 때 실행할 동작
      */
-    public JavaFxBattleSetupView(GameSettings settings, Consumer<BattleSettings> onStart, Runnable onOpenKeySettings,
-            Runnable onBack) {
+    public JavaFxBattleSetupView(GameSettings settings, BiConsumer<JavaFxBattleSetupView, BattleSettings> onStart,
+            Consumer<JavaFxBattleSetupView> onOpenKeySettings, Runnable onBack) {
         Objects.requireNonNull(settings, "settings");
         this.onStart = Objects.requireNonNull(onStart, "onStart");
         Objects.requireNonNull(onOpenKeySettings, "onOpenKeySettings");
@@ -109,11 +111,13 @@ public final class JavaFxBattleSetupView {
         gridPane.addRow(2, createText("제한시간(초)"), durationSpinner);
         gridPane.addRow(3, createText("게임 종류"), gameBox);
 
-        GridPane keyGuide = createKeyGuide(settings.getBattleKeyBindings());
         keyGuide.setId("battle-key-guide");
+        keyGuide.setHgap(SPACING * 2);
+        keyGuide.setVgap(KEY_GAP * 2);
+        refreshKeyGuide(settings.getBattleKeyBindings());
 
         startButton.setOnAction(event -> startBattle());
-        keySettingsButton.setOnAction(event -> onOpenKeySettings.run());
+        keySettingsButton.setOnAction(event -> onOpenKeySettings.accept(this));
         backButton.setOnAction(event -> onBack.run());
 
         // AI-assisted code start (redesign) 제목 + 묶음 제목(경기 설정 / 대전 키) + 버튼
@@ -156,7 +160,7 @@ public final class JavaFxBattleSetupView {
         int timeLimitSeconds = mode == BattleMode.TIME_LIMIT
                 ? durationSpinner.getValue()
                 : 0;
-        onStart.accept(new BattleSettings(mode, difficulty, timeLimitSeconds, gameBox.getValue()));
+        onStart.accept(this, new BattleSettings(mode, difficulty, timeLimitSeconds, gameBox.getValue()));
     }
 
     private void handleKeyPressed(KeyEvent event) {
@@ -178,14 +182,13 @@ public final class JavaFxBattleSetupView {
         }
     }
 
-    private GridPane createKeyGuide(BattleKeyBindings battleKeyBindings) {
+    /** 대전 키 설정에서 돌아왔을 때 키 안내를 다시 그린다. */
+    public void refreshKeyGuide(BattleKeyBindings battleKeyBindings) {
         Map<GameCommand, String> firstKeys = battleKeyBindings.getFirstPlayerKeys();
         Map<GameCommand, String> secondKeys = battleKeyBindings.getSecondPlayerKeys();
 
         // AI-assisted code start (redesign) 키는 키캡 모양, 1P·2P 머리글은 플레이어 색
-        GridPane keyGuide = new GridPane();
-        keyGuide.setHgap(SPACING * 2);
-        keyGuide.setVgap(KEY_GAP * 2);
+        keyGuide.getChildren().clear();
         Label firstHeader = createText("1P");
         firstHeader.getStyleClass().add(JavaFxBattleView.FIRST_NAME_STYLE_CLASS);
         Label secondHeader = createText("2P");
@@ -203,7 +206,6 @@ public final class JavaFxBattleSetupView {
             keyGuide.addRow(index + 2, createText(names.get(index)),
                     createKeycaps(firstKeys.get(command)), createKeycaps(secondKeys.get(command)));
         }
-        return keyGuide;
     }
 
     private Label createText(String text) {
