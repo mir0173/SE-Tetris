@@ -22,6 +22,11 @@ import tetris.settings.GameSettings;
 
 public final class JavaFxP2pGameView {
     private static final double SPACING = 12;
+    // AI-assisted code start (p2p result) 창 기본 크기 (화면 크기 배율을 곱함). 높이는 LEVEL 칸이 생긴 보드 옆 칸과
+    // 위쪽 알약 줄, 결과 띠가 모두 들어가도록 720 (680이면 작은 창에서 보드 아래가 잘렸음)
+    private static final double SCENE_WIDTH = 980;
+    private static final double SCENE_HEIGHT = 720;
+    // AI-assisted code end
     private static final double PADDING = 16;
     private final JavaFxGameView localView;
     private final JavaFxGameView remoteView;
@@ -80,8 +85,8 @@ public final class JavaFxP2pGameView {
         // AI-assisted code end
         VBox.setVgrow(scroll, Priority.ALWAYS);
         root.setPadding(new Insets(PADDING));
-        scene = new Scene(root, 980 * settings.getWindowSize().getScale(),
-                680 * settings.getWindowSize().getScale());
+        scene = new Scene(root, SCENE_WIDTH * settings.getWindowSize().getScale(),
+                SCENE_HEIGHT * settings.getWindowSize().getScale());
         Theme.apply(scene); // AI-assisted (redesign)
     }
 
