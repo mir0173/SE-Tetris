@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -46,6 +47,9 @@ import tetris.model.GameMode;
 import tetris.persistence.FileScoreRepository;
 import tetris.persistence.FileSettingsRepository;
 import tetris.settings.WindowSize;
+import tetris.sound.Music;
+import tetris.sound.SoundEffect;
+import tetris.sound.SoundOutput;
 import tetris.view.ItemTutorialPanel;
 import tetris.view.NameEntryPanel;
 import tetris.view.SettingsRow;
@@ -435,6 +439,86 @@ class TetrisApplicationIntegrationTest {
         assertNotNull(target, "포커스가 있는 노드가 없음");
         Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", keyCode, false, false, false, false));
         Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", keyCode, false, false, false, false));
+    }
+    // AI-assisted code end
+
+    // AI-assisted code start (sound) 메뉴 소리와 배경음악
+    @Test
+    void playSelectSoundOnceWhenEnterStartsGame() throws Exception {
+        // given: 소리를 기록하는 장치로 앱을 다시 띄운다 (시작 메뉴, 첫 버튼은 일반 모드)
+        List<String> sounds = restartWithRecordedSound();
+
+        // when: Enter로 게임을 시작한다 (Enter 키 + 그 키가 누른 버튼)
+        onFx(() -> {
+            pressKey(KeyCode.ENTER);
+            return null;
+        });
+
+        // then: 선택 소리는 한 번, 음악은 메뉴 → 게임
+        assertEquals(List.of("music MENU", "effect SELECT", "music GAME"), sounds);
+    }
+
+    @Test
+    void playSelectSoundWhenButtonIsClicked() throws Exception {
+        // given
+        List<String> sounds = restartWithRecordedSound();
+
+        // when: 마우스로 버튼을 누른 것처럼 (키 입력 없이 버튼만)
+        onFx(() -> {
+            clickButton("설정");
+            return null;
+        });
+
+        // then: 선택 소리, 설정 화면도 메뉴 화면이라 음악은 그대로
+        assertEquals(List.of("music MENU", "effect SELECT"), sounds);
+    }
+
+    @Test
+    void notPlayMenuSoundForGameKeys() throws Exception {
+        // given: 게임 화면
+        List<String> sounds = restartWithRecordedSound();
+        onFx(() -> {
+            pressKey(KeyCode.ENTER);
+            return null;
+        });
+        sounds.clear();
+
+        // when: 게임 중 방향키
+        onFx(() -> {
+            pressKey(KeyCode.LEFT);
+            pressKey(KeyCode.DOWN);
+            return null;
+        });
+
+        // then: 메뉴 소리는 나지 않는다
+        assertTrue(sounds.isEmpty(), sounds.toString());
+    }
+
+    private List<String> restartWithRecordedSound() throws Exception {
+        List<String> sounds = new ArrayList<>();
+        SoundOutput recorder = new SoundOutput() {
+            @Override
+            public void loopMusic(Music music) {
+                sounds.add("music " + music);
+            }
+
+            @Override
+            public void stopMusic() {
+                sounds.add("stop");
+            }
+
+            @Override
+            public void playEffect(SoundEffect effect, double rate) {
+                sounds.add("effect " + effect);
+            }
+        };
+        onFx(() -> {
+            stage.close();
+            stage = new Stage();
+            new TetrisApplication(recorder).start(stage);
+            return null;
+        });
+        return sounds;
     }
     // AI-assisted code end
 

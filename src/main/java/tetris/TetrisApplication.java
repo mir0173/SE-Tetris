@@ -80,7 +80,6 @@ public class TetrisApplication extends Application {
     // AI-assisted code start (sound)
     static final String SOUND_PROPERTY = "tetris.sound"; // "off"면 소리를 내지 않는다 (앱 통합 테스트)
     private static final String SOUND_OFF = "off";
-    private static final String MENU_SOUND_KEY = "tetris.menuSound"; // 메뉴 소리를 이미 붙인 화면 표시
     // AI-assisted code end
     // AI-assisted (redesign) 창 아이콘 (작은 크기는 단순하게 그린 별도 그림)
     static final List<String> APP_ICON_PATHS = List.of("/icons/se-tetris-16.png", "/icons/se-tetris-32.png",
@@ -93,7 +92,21 @@ public class TetrisApplication extends Application {
     private JavaFxP2pGameView p2pBattleView;
     private MatchManager localMatchManager;
     private RecentPeerAddressRepository recentPeerAddresses;
-    private SoundManager sound = new SoundManager(SoundOutput.silent(), false); // AI-assisted (sound)
+    // AI-assisted code start (sound)
+    private final SoundOutput soundOutput; // null이면 start에서 정한다 (실제 장치, 또는 tetris.sound=off면 무음)
+    private SoundManager sound = new SoundManager(SoundOutput.silent(), false);
+    private boolean menuSoundsOn; // 지금 화면이 메뉴 화면이면 true (게임 화면에서는 방향키에 소리를 내지 않는다)
+    private boolean keySoundPlayed; // 이번 키 입력으로 이미 소리를 냈으면 true (그 키가 누른 버튼은 소리를 내지 않는다)
+
+    public TetrisApplication() {
+        this(null);
+    }
+
+    /** 소리 장치를 바꿔 끼운다 (테스트에서 어떤 소리를 냈는지 기록할 때) */
+    TetrisApplication(SoundOutput soundOutput) {
+        this.soundOutput = soundOutput;
+    }
+    // AI-assisted code end
 
     @Override
     public void start(Stage stage) {
@@ -108,7 +121,9 @@ public class TetrisApplication extends Application {
         scoreRepository = new FileScoreRepository(dataDirectory.resolve("scores.json"));
         recentPeerAddresses = new RecentPeerAddressRepository(dataDirectory.resolve("last-peer-ip.txt"));
         currentSettings = loadSettings(stage);
-        sound = new SoundManager(createSoundOutput(), currentSettings.isSoundEnabled()); // AI-assisted (sound)
+        sound = new SoundManager(soundOutput != null ? soundOutput : createSoundOutput(),
+                currentSettings.isSoundEnabled()); // AI-assisted (sound)
+        addMenuSounds(stage); // AI-assisted (sound)
         showStartMenu(stage);
     }
 
@@ -129,20 +144,29 @@ public class TetrisApplication extends Application {
     }
 
     /**
-     * 메뉴 화면(시작 메뉴, 설정, 스코어보드, 대전 준비, P2P 대기실, 아이템 안내)에 들어왔다.
-     * 메뉴 배경음악을 틀고, 화면마다 한 번만 메뉴 이동·선택 소리를 붙인다 (방향키·Enter·ESC, 버튼 누르기).
+     * 메뉴 이동·선택 소리 (방향키·Enter·ESC, 버튼 누르기). 메뉴 화면에서만 낸다.
+     * 창(Stage)에 붙여서 화면보다 먼저 키를 받는다. 화면에 붙이면 Enter로 다음 화면을 다 만든 뒤에야 키 소리가 나서,
+     * 버튼 눌림 소리와 따로 두 번 들렸다. 키로 누른 버튼은 소리를 내지 않고, 마우스로 누른 버튼만 소리를 낸다.
      */
-    private void enterMenuScreen(Scene scene) {
-        sound.playMusic(Music.MENU);
-        if (scene.getProperties().putIfAbsent(MENU_SOUND_KEY, Boolean.TRUE) != null) {
-            return;
-        }
-        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (isMenuSoundKey(event)) {
+    private void addMenuSounds(Stage stage) {
+        stage.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (menuSoundsOn && isMenuSoundKey(event)) {
+                sound.playSelect();
+                keySoundPlayed = true;
+                Platform.runLater(() -> keySoundPlayed = false); // 이 키 입력 처리가 끝나면 다시 버튼 소리를 받는다
+            }
+        });
+        stage.addEventFilter(ActionEvent.ACTION, event -> {
+            if (menuSoundsOn && !keySoundPlayed) {
                 sound.playSelect();
             }
         });
-        scene.addEventFilter(ActionEvent.ACTION, event -> sound.playSelect());
+    }
+
+    /** 메뉴 화면(시작 메뉴, 설정, 스코어보드, 대전 준비, P2P 대기실, 아이템 안내)에 들어왔다. 메뉴 배경음악을 튼다 */
+    private void enterMenuScreen() {
+        menuSoundsOn = true;
+        sound.playMusic(Music.MENU);
     }
 
     // 글자 입력 칸(IP·포트)에서 ←/→는 커서 이동이라 소리를 내지 않는다
@@ -157,6 +181,7 @@ public class TetrisApplication extends Application {
 
     /** 게임 화면(1인, 뿌요, 로컬 대전, P2P 대전)에 들어왔다. 게임 배경음악을 튼다 */
     private void enterGameScreen() {
+        menuSoundsOn = false;
         sound.playMusic(Music.GAME);
     }
     // AI-assisted code end
@@ -230,7 +255,7 @@ public class TetrisApplication extends Application {
         });
         stage.setTitle("P2P 대전");
         stage.setScene(view.getScene());
-        enterMenuScreen(view.getScene()); // AI-assisted (sound)
+        enterMenuScreen(); // AI-assisted (sound)
         stage.sizeToScene();
         stage.show();
     }
@@ -298,7 +323,7 @@ public class TetrisApplication extends Application {
         closeP2pBattle();
         stage.setOnCloseRequest(null);
         stage.setScene(view.getScene());
-        enterMenuScreen(view.getScene()); // AI-assisted (sound)
+        enterMenuScreen(); // AI-assisted (sound)
         stage.setTitle("P2P 대전");
         stage.sizeToScene();
     }
@@ -326,7 +351,7 @@ public class TetrisApplication extends Application {
                 stage::close,
                 currentSettings.isReducedEffects()); // AI-assisted (redesign) 효과 줄이기면 배경 블록을 멈춘다
         stage.setScene(menu.getScene());
-        enterMenuScreen(menu.getScene()); // AI-assisted (sound)
+        enterMenuScreen(); // AI-assisted (sound)
         stage.sizeToScene();
         stage.show();
 
@@ -368,7 +393,7 @@ public class TetrisApplication extends Application {
         Theme.apply(scene);
         stage.setTitle("아이템 모드");
         stage.setScene(scene);
-        enterMenuScreen(scene); // AI-assisted (sound)
+        enterMenuScreen(); // AI-assisted (sound)
         stage.sizeToScene();
         panel.focusStart();
     }
@@ -429,7 +454,7 @@ public class TetrisApplication extends Application {
     private void showBattleSetup(Stage stage, JavaFxBattleSetupView setupView) {
         stage.setTitle("로컬 대전");
         stage.setScene(setupView.getScene());
-        enterMenuScreen(setupView.getScene()); // AI-assisted (sound)
+        enterMenuScreen(); // AI-assisted (sound)
         stage.sizeToScene();
         stage.show();
         setupView.focusStartButton();
@@ -523,7 +548,7 @@ public class TetrisApplication extends Application {
                 () -> showStartMenu(stage));
         stage.setTitle("설정");
         stage.setScene(settingsView.getScene());
-        enterMenuScreen(settingsView.getScene()); // AI-assisted (sound)
+        enterMenuScreen(); // AI-assisted (sound)
         stage.sizeToScene();
         stage.show();
         settingsView.getScene().getRoot().requestFocus();
@@ -542,7 +567,7 @@ public class TetrisApplication extends Application {
                 onBack);
         stage.setTitle("대전 키 설정");
         stage.setScene(keySettingsView.getScene());
-        enterMenuScreen(keySettingsView.getScene()); // AI-assisted (sound)
+        enterMenuScreen(); // AI-assisted (sound)
         stage.sizeToScene();
         stage.show();
         keySettingsView.getScene().getRoot().requestFocus();
@@ -588,7 +613,7 @@ public class TetrisApplication extends Application {
 
         stage.setTitle("스코어보드");
         stage.setScene(scoreboardView.getScene());
-        enterMenuScreen(scoreboardView.getScene()); // AI-assisted (sound)
+        enterMenuScreen(); // AI-assisted (sound)
         stage.sizeToScene();
         stage.show();
         scoreboardView.getScene().getRoot().requestFocus();
