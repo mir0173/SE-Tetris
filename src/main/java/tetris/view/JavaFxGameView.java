@@ -79,6 +79,11 @@ public class JavaFxGameView implements GameView {
     static final String CHAIN_POPUP_STYLE_CLASS = "chain"; // AI-assisted (redesign) 뿌요 연쇄는 파란 펜으로
     private static final double ATTACK_FLASH_MILLIS = 700; // 공격 받았을 때 ATTACK 칸이 빨갛게 보이는 시간
     static final String ATTACK_FLASH_STYLE_CLASS = "attack-flash";
+    // AI-assisted code start (p2p result) 대전 결과 도장
+    public static final String RESULT_STAMP_ID = "result-stamp";
+    static final String RESULT_STAMP_STYLE_CLASS = "result-stamp";
+    private static final double RESULT_STAMP_FONT_SIZE = 40;
+    // AI-assisted code end
     private static final double GAME_OVER_SATURATION = -1; // 게임 오버 보드는 색을 빼서 회색으로
     private static final double PREVIEW_CELL_RATIO = 0.6;
     private static final int SPAWN_ROTATION = 0;
@@ -111,6 +116,7 @@ public class JavaFxGameView implements GameView {
     private final Label garbageCountLabel = new Label("넘어온 줄: 0"); // AI-assisted (T17)
     private final Region pauseShade = new Region(); // AI-assisted (redesign) 일시정지 때 보드를 덮는 반투명 종이
     private final Label scorePopup = new Label(); // AI-assisted (redesign) 지운 줄 이름 (DOUBLE, TETRIS 등)
+    private final Label resultStamp = new Label(); // AI-assisted (p2p result) 대전이 끝나면 보드 위에 찍는 WIN·LOSE·DRAW
     private final boolean effectsEnabled; // AI-assisted (redesign) 설정의 효과 줄이기가 꺼져 있으면 true
     private final KeyHintBar keyHints = new KeyHintBar(); // AI-assisted (redesign) 1인 게임 화면 아래 키 안내
 
@@ -297,6 +303,14 @@ public class JavaFxGameView implements GameView {
         boardShake.setCycleCount(SHAKE_CYCLE_COUNT);
         boardShake.setOnFinished(event -> board.setTranslateX(0));
 
+        // AI-assisted code start (p2p result)
+        resultStamp.setId(RESULT_STAMP_ID);
+        resultStamp.getStyleClass().add(RESULT_STAMP_STYLE_CLASS);
+        resultStamp.setFont(Theme.monoFont(FontWeight.BOLD, RESULT_STAMP_FONT_SIZE * scale));
+        resultStamp.setMouseTransparent(true);
+        resultStamp.setVisible(false);
+        // AI-assisted code end
+
         scorePopup.setId("score-popup");
         scorePopup.getStyleClass().add("score-popup");
         scorePopup.setFont(Theme.monoFont(FontWeight.BOLD, POPUP_FONT_SIZE * scale));
@@ -348,6 +362,44 @@ public class JavaFxGameView implements GameView {
         int colorIndex = value == Board.GARBAGE_CELL ? -1 : value - 1;
         renderer.drawPuyo(graphics, x, y, cell, colorIndex, clearing); // AI-assisted (redesign)
     }
+
+    // AI-assisted code start (p2p result)
+    /** 대전 결과 도장의 종류. 글자는 도장에 찍히는 말, 스타일 클래스는 색(이김 파랑, 짐 빨강, 무승부 먹)을 정한다 */
+    public enum ResultStamp {
+        WIN("WIN", "win"),
+        LOSE("LOSE", "lose"),
+        DRAW("DRAW", "draw");
+
+        private final String text;
+        private final String styleClass;
+
+        ResultStamp(String text, String styleClass) {
+            this.text = text;
+            this.styleClass = styleClass;
+        }
+
+        public String getText() {
+            return text;
+        }
+
+        String getStyleClass() {
+            return styleClass;
+        }
+    }
+
+    /**
+     * 대전이 끝나면 보드 한가운데에 결과 도장을 찍는다. 게임 진행에는 영향이 없고, 효과 줄이기와 상관없이 보인다.
+     * 이미 찍혀 있으면 새 도장으로 바꾼다.
+     */
+    public void showResultStamp(ResultStamp stamp) {
+        resultStamp.setText(stamp.getText());
+        for (ResultStamp other : ResultStamp.values()) {
+            resultStamp.getStyleClass().remove(other.getStyleClass());
+        }
+        resultStamp.getStyleClass().add(stamp.getStyleClass());
+        resultStamp.setVisible(true);
+    }
+    // AI-assisted code end
 
     // AI-assisted code start (redesign)
     /**
@@ -445,7 +497,7 @@ public class JavaFxGameView implements GameView {
         pauseShade.visibleProperty().bind(pauseLabel.visibleProperty());
         pauseShade.setMouseTransparent(true);
 
-        StackPane boardArea = new StackPane(boardCanvas, pauseShade, pauseLabel, scorePopup);
+        StackPane boardArea = new StackPane(boardCanvas, pauseShade, pauseLabel, scorePopup, resultStamp);
         boardArea.getStyleClass().add("board-frame");
         boardArea.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         createLineClearEffects(boardArea); // AI-assisted (redesign)

@@ -340,6 +340,72 @@ class JavaFxGameViewTest {
         });
     }
 
+    // AI-assisted code start (p2p result) 대전 결과 도장
+    @Test
+    void hideResultStampWhileMatchIsRunning() throws Exception {
+        runOnFxThread(() -> {
+            // given / when: 경기 중인 대전 화면 부품
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.render(effectSnapshot(100L, GameStatus.PLAYING));
+
+            // then
+            assertFalse(view.getContent().lookup("#" + JavaFxGameView.RESULT_STAMP_ID).isVisible());
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(JavaFxGameView.ResultStamp.class)
+    void stampResultOnBoard(JavaFxGameView.ResultStamp stamp) throws Exception {
+        runOnFxThread(() -> {
+            // given
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+
+            // when
+            view.showResultStamp(stamp);
+
+            // then: 보드 위에 도장 글자가 보이고, 종류마다 다른 모양(스타일 클래스)을 쓴다
+            Label label = (Label) view.getContent().lookup("#" + JavaFxGameView.RESULT_STAMP_ID);
+            assertTrue(label.isVisible());
+            assertEquals(stamp.getText(), label.getText());
+            assertTrue(label.getStyleClass().contains(stamp.name().toLowerCase()));
+        });
+    }
+
+    @Test
+    void replaceResultStampWithoutMixingStyles() throws Exception {
+        runOnFxThread(() -> {
+            // given: WIN 도장이 찍힌 보드
+            JavaFxGameView view = JavaFxGameView.createEmbedded(GameSettings.defaults());
+            view.showResultStamp(JavaFxGameView.ResultStamp.WIN);
+
+            // when
+            view.showResultStamp(JavaFxGameView.ResultStamp.LOSE);
+
+            // then: 새 도장 모양만 남는다
+            Label label = (Label) view.getContent().lookup("#" + JavaFxGameView.RESULT_STAMP_ID);
+            assertEquals("LOSE", label.getText());
+            assertTrue(label.getStyleClass().contains("lose"));
+            assertFalse(label.getStyleClass().contains("win"));
+        });
+    }
+
+    @Test
+    void showResultStampEvenWhenEffectsAreReduced() throws Exception {
+        runOnFxThread(() -> {
+            // given: 효과 줄이기 (도장은 연출이 아니라 결과 정보다)
+            JavaFxGameView view = JavaFxGameView.createEmbedded(new GameSettings(WindowSize.MEDIUM,
+                    GameSettings.getDefaultKeyBindings(), false, Difficulty.NORMAL,
+                    tetris.settings.BattleKeyBindings.defaults(), true));
+
+            // when
+            view.showResultStamp(JavaFxGameView.ResultStamp.DRAW);
+
+            // then
+            assertTrue(view.getContent().lookup("#" + JavaFxGameView.RESULT_STAMP_ID).isVisible());
+        });
+    }
+    // AI-assisted code end
+
     private static GameSnapshot puyoSnapshot(GameStatus status, int chain) {
         int[][] cells = new int[GameKind.PUYO.height()][GameKind.PUYO.width()];
         java.util.Set<Position> clearing = status == GameStatus.CLEARING
