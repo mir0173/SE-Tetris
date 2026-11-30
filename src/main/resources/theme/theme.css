@@ -442,8 +442,10 @@
     -fx-text-fill: #14243d;
 }
 
-.p2p-result {
-    -fx-text-fill: #1f5fd6;
+/* P2P 결과 띠 안의 키 안내는 띠와 한 몸으로 (따로 바탕을 칠하지 않음) */
+.p2p-result-band .key-hint-bar {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
 }
 
 .result-card {

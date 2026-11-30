@@ -207,6 +207,7 @@ public class TetrisApplication extends Application {
         lobbyView.closeItemGuide();
         closeP2pBattle();
         JavaFxP2pGameView view = new JavaFxP2pGameView(currentSettings,
+                start.settings().mode() == BattleMode.TIME_LIMIT, // AI-assisted (p2p result) 시간제한이면 결과에 점수
                 () -> p2pBattleController.requestReturnToLobby());
         p2pBattleView = view;
         view.renderConnectionHealth(p2pLobbyController.getState().health());
