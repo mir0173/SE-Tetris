@@ -18,9 +18,59 @@ class ItemGeneratorTest {
     private static final int ONLY_WEIGHT = 1;
     private static final int ZERO_WEIGHT = 0;
     private static final int SAMPLE_COUNT = 100;
+    private static final int DISTRIBUTION_DRAW_COUNT = 100_000;
     private static final int RANDOM_SEED = 12345;
     private static final int EXPECTED_CELL_INDEX_COUNT = Item.MAX_CELL_INDEX + 1;
     private static final int NEGATIVE_WEIGHT = -1;
+    private static final double RELATIVE_TOLERANCE = 0.05;
+
+    @Test // 기본 가중치로 아이템 5종이 같은 확률(각 20%)로 나오는지 확인하는 테스트
+    void generateEveryItemTypeWithEqualProbability() {
+        // given: 기본 가중치로 아이템 생성기를 준비한다.
+        ItemGenerator generator = new ItemGenerator(new Random(RANDOM_SEED));
+        Map<ItemType, Integer> counts = new EnumMap<>(ItemType.class);
+        for (ItemType type : ItemType.values()) {
+            counts.put(type, 0);
+        }
+
+        // when: 100,000번 추첨해 아이템 종류별 횟수를 센다.
+        for (int draw = 0; draw < DISTRIBUTION_DRAW_COUNT; draw++) {
+            ItemType type = generator.generateNext().type();
+            counts.put(type, counts.get(type) + 1);
+        }
+
+        // then: 각 종류가 기대 비율의 상대 오차 5% 이내로 나온다.
+        double expectedRatio = 1.0 / ItemType.values().length;
+        for (ItemType type : ItemType.values()) {
+            assertWithinTolerance(counts.get(type), DISTRIBUTION_DRAW_COUNT, expectedRatio);
+        }
+        // 위의 모든 assert를 통과했을 시 아래 출력
+        System.out.println("[REQ2-아이템] 아이템 5종 같은 확률(각 20%) PASS");
+    }
+
+    @Test // 블록 한 칸에 붙는 아이템의 칸 번호(0~3)가 같은 확률로 정해지는지 확인하는 테스트
+    void generateEmbeddedCellIndexWithEqualProbability() {
+        // given: L, B만 가중치 1인 생성기를 준비한다.
+        ItemGenerator generator = new ItemGenerator(
+                new Random(RANDOM_SEED),
+                weightsWithOnlyEmbeddedItems()
+        );
+        int[] counts = new int[EXPECTED_CELL_INDEX_COUNT];
+
+        // when: 100,000번 추첨해 아이템이 붙은 칸 번호별 횟수를 센다.
+        for (int draw = 0; draw < DISTRIBUTION_DRAW_COUNT; draw++) {
+            int cellIndex = generator.generateNext().cellIndex();
+            counts[cellIndex]++;
+        }
+
+        // then: 각 칸 번호가 기대 비율의 상대 오차 5% 이내로 나온다.
+        double expectedRatio = 1.0 / (Item.MAX_CELL_INDEX + 1);
+        for (int cellIndex = 0; cellIndex < counts.length; cellIndex++) {
+            assertWithinTolerance(counts[cellIndex], DISTRIBUTION_DRAW_COUNT, expectedRatio);
+        }
+        // 위의 모든 assert를 통과했을 시 아래 출력
+        System.out.println("[REQ2-아이템] L·B 붙는 칸 0~3 같은 확률(각 25%) PASS");
+    }
 
     @ParameterizedTest
     @EnumSource(ItemType.class)
@@ -140,6 +190,13 @@ class ItemGeneratorTest {
         weights.put(ItemType.LINE_CLEAR, ONLY_WEIGHT);
         weights.put(ItemType.BLOCK_GENERATE, ONLY_WEIGHT);
         return weights;
+    }
+
+    private void assertWithinTolerance(int count, int total, double expectedRatio) {
+        double actualRatio = (double) count / total;
+        assertTrue(
+                Math.abs(actualRatio - expectedRatio) <= expectedRatio * RELATIVE_TOLERANCE,
+                "actual ratio " + actualRatio + ", expected " + expectedRatio);
     }
     // AI-assisted code end
 }
