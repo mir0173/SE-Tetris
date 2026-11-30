@@ -88,9 +88,10 @@ public class JavaFxSettingsView {
     private static final int COLOR_BLIND_ROW = 1;
     private static final int REDUCED_EFFECTS_ROW = 2;
     private static final int DIFFICULTY_ROW = 3;
-    private static final int RESET_DEFAULTS_ROW = 4;
-    private static final int RESET_SCOREBOARD_ROW = 5;
-    private static final int FIRST_KEY_ROW = 6;
+    private static final int SOUND_ROW = 4; // AI-assisted (sound)
+    private static final int RESET_DEFAULTS_ROW = 5;
+    private static final int RESET_SCOREBOARD_ROW = 6;
+    private static final int FIRST_KEY_ROW = 7;
     private static final int BATTLE_KEYS_ROW = FIRST_KEY_ROW + KEY_COMMANDS.size();
     private static final int BACK_ROW = BATTLE_KEYS_ROW + 1;
 
@@ -103,6 +104,7 @@ public class JavaFxSettingsView {
     private static final String COLOR_BLIND_TEXT = "색맹 모드";
     private static final String REDUCED_EFFECTS_TEXT = "효과 줄이기";
     private static final String DIFFICULTY_TEXT = "난이도";
+    private static final String SOUND_TEXT = "소리"; // AI-assisted (sound)
     private static final String BATTLE_KEYS_ROW_TEXT = "대전 키 설정";
     private static final String OPEN_TEXT = "열기";
     private static final String RESET_DEFAULTS_ROW_TEXT = "기본값으로 되돌리기";
@@ -176,7 +178,7 @@ public class JavaFxSettingsView {
         VBox leftColumn = createColumn(
             SettingsRow.createGroupTitle(DISPLAY_GROUP_TEXT),
             rows.get(WINDOW_SIZE_ROW), rows.get(COLOR_BLIND_ROW), rows.get(REDUCED_EFFECTS_ROW));
-        leftColumn.getChildren().add(createGroup(GAME_GROUP_TEXT, DIFFICULTY_ROW, DIFFICULTY_ROW));
+        leftColumn.getChildren().add(createGroup(GAME_GROUP_TEXT, DIFFICULTY_ROW, SOUND_ROW)); // AI-assisted (sound) 난이도 + 소리
         leftColumn.getChildren().add(createGroup(MANAGE_GROUP_TEXT, RESET_DEFAULTS_ROW, RESET_SCOREBOARD_ROW));
 
         VBox rightColumn = createColumn(SettingsRow.createGroupTitle(KEYS_GROUP_TEXT));
@@ -251,6 +253,7 @@ public class JavaFxSettingsView {
             "settings-color-blind",
             "settings-reduced-effects",
             "settings-difficulty",
+            "settings-sound", // AI-assisted (sound)
             "settings-reset-defaults",
             "settings-reset-scoreboard"));
         for (GameCommand command : KEY_COMMANDS) {
@@ -423,6 +426,8 @@ public class JavaFxSettingsView {
             toggleReducedEffects();
         } else if (selectedIndex == DIFFICULTY_ROW) {
             changeDifficulty(direction);
+        } else if (selectedIndex == SOUND_ROW) {
+            updateSettings(settings.withSoundEnabled(!settings.isSoundEnabled())); // AI-assisted (sound)
         }
     }
 
@@ -607,6 +612,9 @@ public class JavaFxSettingsView {
         if (rowIndex == DIFFICULTY_ROW) {
             return DIFFICULTY_TEXT;
         }
+        if (rowIndex == SOUND_ROW) {
+            return SOUND_TEXT; // AI-assisted (sound)
+        }
         if (isKeyRow(rowIndex)) {
             return getCommandText(KEY_COMMANDS.get(rowIndex - FIRST_KEY_ROW));
         }
@@ -628,6 +636,8 @@ public class JavaFxSettingsView {
             row.showValue(getOnOffText(settings.isReducedEffects()));
         } else if (rowIndex == DIFFICULTY_ROW) {
             row.showValue(settings.getDifficulty().getDisplayName());
+        } else if (rowIndex == SOUND_ROW) {
+            row.showValue(getOnOffText(settings.isSoundEnabled())); // AI-assisted (sound)
         } else if (isKeyRow(rowIndex)) {
             GameCommand command = KEY_COMMANDS.get(rowIndex - FIRST_KEY_ROW);
             if (rowIndex == selectedIndex && waitingForKey) {
@@ -658,9 +668,9 @@ public class JavaFxSettingsView {
         return COMMAND_TEXTS.getOrDefault(command, command.name());
     }
 
-    // ←/→로 값을 고르는 줄 (화면 크기, 색맹 모드, 효과 줄이기, 난이도)
+    // ←/→로 값을 고르는 줄 (화면 크기, 색맹 모드, 효과 줄이기, 난이도, 소리)
     private boolean isValueRow(int rowIndex) {
-        return rowIndex >= WINDOW_SIZE_ROW && rowIndex <= DIFFICULTY_ROW;
+        return rowIndex >= WINDOW_SIZE_ROW && rowIndex <= SOUND_ROW; // AI-assisted (sound)
     }
 
     private boolean isKeyRow(int rowIndex) {

@@ -51,13 +51,14 @@ class JavaFxSettingsViewTest {
     private static final int COLOR_BLIND_ROW = 1;
     private static final int REDUCED_EFFECTS_ROW = 2;
     private static final int DIFFICULTY_ROW = 3;
-    private static final int RESET_DEFAULTS_ROW = 4;
-    private static final int RESET_SCOREBOARD_ROW = 5;
-    private static final int MOVE_LEFT_ROW = 6;
-    private static final int MOVE_RIGHT_ROW = 7;
-    private static final int BATTLE_KEYS_ROW = 15;
-    private static final int BACK_ROW = 16;
-    private static final int ROW_COUNT = 17;
+    private static final int SOUND_ROW = 4; // AI-assisted (sound) 난이도 아래에 "소리" 줄이 생겨 아래 줄 번호가 하나씩 밀렸다
+    private static final int RESET_DEFAULTS_ROW = 5;
+    private static final int RESET_SCOREBOARD_ROW = 6;
+    private static final int MOVE_LEFT_ROW = 7;
+    private static final int MOVE_RIGHT_ROW = 8;
+    private static final int BATTLE_KEYS_ROW = 16;
+    private static final int BACK_ROW = 17;
+    private static final int ROW_COUNT = 18;
 
     private final List<GameSettings> changes = new ArrayList<>();
     private int resetScoreboardCalls;
@@ -993,6 +994,27 @@ class JavaFxSettingsViewTest {
         });
     }
 
+    // AI-assisted code start (sound)
+    @Test
+    void toggleSoundWithEnterAndArrows() throws Exception {
+        runOnFxThread(() -> {
+            // given: 소리는 처음에 켜져 있다
+            JavaFxSettingsView view = createView();
+            assertEquals("소리: 켜짐", getRowText(view, SOUND_ROW));
+            moveToRow(view, SOUND_ROW);
+
+            // when
+            startEditing(view);
+            pressKey(view, KeyCode.RIGHT);
+            confirmEditing(view);
+
+            // then
+            assertEquals("소리: 꺼짐", getRowText(view, SOUND_ROW));
+            assertFalse(getLastChange().isSoundEnabled());
+        });
+    }
+    // AI-assisted code end
+
     @Test
     void keepReducedEffectsWhenChangingOtherSettings() throws Exception {
         runOnFxThread(() -> {
@@ -1112,13 +1134,13 @@ class JavaFxSettingsViewTest {
             // given: 1P 왼쪽 이동을 Q로 바꾼 대전 키
             JavaFxSettingsView view = createView(settingsWithCustomBattleKey());
 
-            // when: 화면 크기, 색맹 모드, 효과 줄이기, 난이도, 1인 키를 차례로 바꾼다
-            for (int row = WINDOW_SIZE_ROW; row <= DIFFICULTY_ROW; row++) {
+            // when: 화면 크기, 색맹 모드, 효과 줄이기, 난이도, 소리, 1인 키를 차례로 바꾼다
+            for (int row = WINDOW_SIZE_ROW; row <= SOUND_ROW; row++) { // AI-assisted (sound) 소리 줄까지
                 editCurrentRow(view, KeyCode.RIGHT);
                 assertCustomBattleKeyKept(getLastChange());
                 pressKey(view, KeyCode.DOWN);
             }
-            pressKey(view, KeyCode.RIGHT); // 관리 묶음(5번째 줄) → 오른쪽 칸 5번째 줄
+            pressKey(view, KeyCode.RIGHT); // 관리 묶음(6번째 줄) → 오른쪽 칸 6번째 줄
             for (int row = MOVE_LEFT_ROW + RESET_DEFAULTS_ROW; row > MOVE_LEFT_ROW; row--) {
                 pressKey(view, KeyCode.UP);
             }
