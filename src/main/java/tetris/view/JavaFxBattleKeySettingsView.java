@@ -380,7 +380,8 @@ public class JavaFxBattleKeySettingsView {
                 settings.isColorBlindMode(), settings.getDifficulty(), battleKeys,
                 settings.isReducedEffects())
                 .withItemTutorialHidden(settings.isItemTutorialHidden()) // AI-assisted (item tutorial)
-                .withSoundEnabled(settings.isSoundEnabled()); // AI-assisted (sound)
+                .withSoundEnabled(settings.isSoundEnabled()) // AI-assisted (sound)
+                .withHandlingSettings(settings.getHandlingSettings()); // AI-assisted (handling)
         refreshRows();
         onChange.accept(settings);
     }

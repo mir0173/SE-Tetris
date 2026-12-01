@@ -38,13 +38,12 @@ class BattleKeyBindingsTest {
         Set<GameCommand> playerCommands = BattleKeyBindings.getPlayerCommands();
         Set<GameCommand> sharedCommands = BattleKeyBindings.getSharedCommands();
 
-        // then: NONE을 뺀 모든 명령이 두 묶음 중 정확히 한 곳에 들어 있다
+        // then: 배정할 수 있는 명령이 두 묶음 중 정확히 한 곳에 들어 있다
         assertEquals(PLAYER_COMMANDS, playerCommands);
         assertEquals(SHARED_COMMANDS, sharedCommands);
         for (GameCommand command : GameCommand.values()) {
-            if (command != GameCommand.NONE) {
-                assertTrue(playerCommands.contains(command) ^ sharedCommands.contains(command), command.name());
-            }
+            assertEquals(command.isBindable(), playerCommands.contains(command) ^ sharedCommands.contains(command),
+                    command.name());
         }
     }
 

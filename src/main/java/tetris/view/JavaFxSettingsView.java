@@ -93,7 +93,8 @@ public class JavaFxSettingsView {
     private static final int RESET_SCOREBOARD_ROW = 6;
     private static final int FIRST_KEY_ROW = 7;
     private static final int BATTLE_KEYS_ROW = FIRST_KEY_ROW + KEY_COMMANDS.size();
-    private static final int BACK_ROW = BATTLE_KEYS_ROW + 1;
+    private static final int HANDLING_ROW = BATTLE_KEYS_ROW + 1;
+    private static final int BACK_ROW = HANDLING_ROW + 1;
 
     private static final String TITLE_TEXT = "설정";
     private static final String DISPLAY_GROUP_TEXT = "화면";
@@ -137,6 +138,9 @@ public class JavaFxSettingsView {
     private final Runnable onResetScoreboard;
     private final Runnable onOpenBattleKeys;
     private final Runnable onBack;
+    private Runnable onMouseRowSelection = () -> { }; // AI-assisted (sound)
+    private Runnable onOpenHandling = () -> { }; // AI-assisted (handling)
+    private boolean openingHandlingWithEnter;
 
     private GameSettings settings;
     private final GridNavigator navigator = createNavigator();
@@ -180,6 +184,7 @@ public class JavaFxSettingsView {
             rows.get(WINDOW_SIZE_ROW), rows.get(COLOR_BLIND_ROW), rows.get(REDUCED_EFFECTS_ROW));
         leftColumn.getChildren().add(createGroup(GAME_GROUP_TEXT, DIFFICULTY_ROW, SOUND_ROW)); // AI-assisted (sound) 난이도 + 소리
         leftColumn.getChildren().add(createGroup(MANAGE_GROUP_TEXT, RESET_DEFAULTS_ROW, RESET_SCOREBOARD_ROW));
+        leftColumn.getChildren().add(createGroup("조작", HANDLING_ROW, HANDLING_ROW)); // AI-assisted (handling)
 
         VBox rightColumn = createColumn(SettingsRow.createGroupTitle(KEYS_GROUP_TEXT));
         for (int i = FIRST_KEY_ROW; i <= BATTLE_KEYS_ROW; i++) {
@@ -227,6 +232,22 @@ public class JavaFxSettingsView {
         return scene;
     }
 
+    /** 마우스로 설정 행을 선택할 때 실행할 동작을 등록한다. */
+    public void setOnMouseRowSelection(Runnable onMouseRowSelection) {
+        this.onMouseRowSelection = onMouseRowSelection;
+    }
+
+    /** 조작 감도 화면을 열 때 실행할 동작을 등록한다. */
+    public void setOnOpenHandling(Runnable onOpenHandling) {
+        this.onOpenHandling = onOpenHandling;
+    }
+
+    /** 조작 감도 화면에서 돌아왔을 때 같은 항목을 다시 선택한다. */
+    public void selectHandlingRow() {
+        navigator.select(HANDLING_ROW);
+        moveSelection(HANDLING_ROW);
+    }
+
     /**
      * 줄마다 붙는 노드 ID. 순서는 ↑/↓로 움직이는 순서와 같다 (마지막은 "메뉴로" 버튼)
      */
@@ -234,12 +255,13 @@ public class JavaFxSettingsView {
         return ROW_IDS;
     }
 
-    // 왼쪽 칸(화면~스코어보드 초기화), 오른쪽 칸(키 9개 + 대전 키), 아래 줄(메뉴로)
+    // 왼쪽 칸(화면~조작 감도), 오른쪽 칸(키 9개 + 대전 키), 아래 줄(메뉴로)
     private static GridNavigator createNavigator() {
         List<Integer> left = new ArrayList<>();
         for (int row = WINDOW_SIZE_ROW; row < FIRST_KEY_ROW; row++) {
             left.add(row);
         }
+        left.add(HANDLING_ROW);
         List<Integer> right = new ArrayList<>();
         for (int row = FIRST_KEY_ROW; row <= BATTLE_KEYS_ROW; row++) {
             right.add(row);
@@ -260,6 +282,7 @@ public class JavaFxSettingsView {
             ids.add("settings-key-" + command.name());
         }
         ids.add("settings-battle-keys");
+        ids.add("settings-handling");
         ids.add("settings-back");
         return List.copyOf(ids);
     }
@@ -275,8 +298,9 @@ public class JavaFxSettingsView {
 
             long now = System.nanoTime();
 
-            if (now - lastMouseClickNanos >= CLICK_COOLDOWN_NANOS) {
+            if (confirmingRow == NO_CONFIRMING_ROW && now - lastMouseClickNanos >= CLICK_COOLDOWN_NANOS) {
                 lastMouseClickNanos = now;
+                onMouseRowSelection.run(); // AI-assisted (sound)
                 handleRowClick(rowIndex);
             }
 
@@ -342,6 +366,13 @@ public class JavaFxSettingsView {
     private void handleKeyReleased(KeyEvent event) {
         if (event.getCode() == CAPTURE_START_KEY) {
             captureStartKeyHeld = false;
+            if (openingHandlingWithEnter) {
+                openingHandlingWithEnter = false;
+                if (selectedIndex == HANDLING_ROW) {
+                    event.consume();
+                    onOpenHandling.run();
+                }
+            }
         }
     }
 
@@ -438,6 +469,13 @@ public class JavaFxSettingsView {
             startKeyCapture(startedByKeyboard);
         } else if (selectedIndex == BATTLE_KEYS_ROW) {
             onOpenBattleKeys.run();
+        } else if (selectedIndex == HANDLING_ROW) {
+            if (startedByKeyboard) {
+                // Enter를 떼고 화면을 바꿔야 같은 입력이 다음 화면의 적용 버튼을 누르지 않는다.
+                openingHandlingWithEnter = true;
+            } else {
+                onOpenHandling.run();
+            }
         } else if (selectedIndex == RESET_DEFAULTS_ROW || selectedIndex == RESET_SCOREBOARD_ROW) {
             startConfirmation();
         } else if (selectedIndex == BACK_ROW) {
@@ -487,7 +525,8 @@ public class JavaFxSettingsView {
         return new GameSettings(windowSize, keyBindings, colorBlindMode, difficulty,
             settings.getBattleKeyBindings(), reducedEffects)
             .withItemTutorialHidden(settings.isItemTutorialHidden()) // AI-assisted (item tutorial)
-            .withSoundEnabled(settings.isSoundEnabled()); // AI-assisted (sound)
+            .withSoundEnabled(settings.isSoundEnabled()) // AI-assisted (sound)
+            .withHandlingSettings(settings.getHandlingSettings()); // AI-assisted (handling)
     }
 
     // 값 바꾸기 중(Enter 확정 전)에는 화면에만 보이고 알리지(저장하지) 않는다
@@ -621,6 +660,9 @@ public class JavaFxSettingsView {
         if (rowIndex == BATTLE_KEYS_ROW) {
             return BATTLE_KEYS_ROW_TEXT;
         }
+        if (rowIndex == HANDLING_ROW) {
+            return "조작 감도 (테트리스)";
+        }
         if (rowIndex == RESET_DEFAULTS_ROW) {
             return RESET_DEFAULTS_ROW_TEXT;
         }
@@ -645,7 +687,7 @@ public class JavaFxSettingsView {
             } else {
                 row.showKey(settings.getKeyBindings().get(command));
             }
-        } else if (rowIndex == BATTLE_KEYS_ROW) {
+        } else if (rowIndex == BATTLE_KEYS_ROW || rowIndex == HANDLING_ROW) {
             row.showValue(OPEN_TEXT);
         } else {
             row.showValue(confirmingRow == rowIndex ? CONFIRM_VALUE_TEXT : EMPTY_TEXT);

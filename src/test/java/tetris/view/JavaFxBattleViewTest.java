@@ -267,6 +267,7 @@ class JavaFxBattleViewTest {
 
             // when: 두 사람이 번갈아 누른다
             pressKey(fixture, KeyCode.F);
+            releaseKey(fixture, KeyCode.F);
             pressKey(fixture, KeyCode.RIGHT);
             pressKey(fixture, KeyCode.F);
             pressKey(fixture, KeyCode.UP);
@@ -278,7 +279,7 @@ class JavaFxBattleViewTest {
     }
 
     @Test
-    void keepRepeatedMovementKeys() throws Exception {
+    void ignoreOsRepeatsButKeepSeparateMovementTaps() throws Exception {
         runOnFxThread(() -> {
             // given
             Fixture fixture = new Fixture(GameSettings.defaults());
@@ -286,10 +287,12 @@ class JavaFxBattleViewTest {
             // when: 키를 누르고 있으면 같은 키가 반복해서 들어온다
             pressKey(fixture, KeyCode.H);
             pressKey(fixture, KeyCode.H);
+            releaseKey(fixture, KeyCode.H);
             pressKey(fixture, KeyCode.H);
+            releaseKey(fixture, KeyCode.H);
 
-            // then: 반복 입력에 매번 반응한다
-            assertEquals(List.of(GameCommand.MOVE_RIGHT, GameCommand.MOVE_RIGHT, GameCommand.MOVE_RIGHT),
+            // then: 실제 두 번의 키 입력은 모두 즉시 전달한다
+            assertEquals(List.of(GameCommand.MOVE_RIGHT, GameCommand.MOVE_RIGHT),
                     fixture.firstCommands);
         });
     }

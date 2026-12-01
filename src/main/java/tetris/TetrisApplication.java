@@ -7,6 +7,7 @@ import javafx.geometry.Insets;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
@@ -14,6 +15,7 @@ import javafx.scene.image.Image;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
@@ -51,6 +53,7 @@ import tetris.view.GameView;
 import tetris.view.JavaFxGameTimer;
 import tetris.view.JavaFxDelayScheduler;
 import tetris.view.JavaFxGameView;
+import tetris.view.JavaFxHandlingSettingsView;
 import tetris.view.ItemTutorialPanel;
 import tetris.view.NameEntryPanel;
 import tetris.view.JavaFxStartMenuView;
@@ -88,6 +91,7 @@ public class TetrisApplication extends Application {
     private ScoreRepository scoreRepository;
     private GameSettings currentSettings = GameSettings.defaults();
     private P2pLobbyController p2pLobbyController;
+    private JavaFxP2pLobbyView p2pLobbyView; // AI-assisted (sound)
     private P2pBattleController p2pBattleController;
     private JavaFxP2pGameView p2pBattleView;
     private MatchManager localMatchManager;
@@ -149,15 +153,26 @@ public class TetrisApplication extends Application {
      * 버튼 눌림 소리와 따로 두 번 들렸다. 키로 누른 버튼은 소리를 내지 않고, 마우스로 누른 버튼만 소리를 낸다.
      */
     private void addMenuSounds(Stage stage) {
+        EnumSet<KeyCode> heldActionKeys = EnumSet.noneOf(KeyCode.class);
         stage.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (menuSoundsOn && isMenuSoundKey(event)) {
-                sound.playSelect();
+                KeyCode code = event.getCode();
+                if ((code != KeyCode.ENTER && code != KeyCode.ESCAPE) || heldActionKeys.add(code)) {
+                    sound.playSelect();
+                }
                 keySoundPlayed = true;
                 Platform.runLater(() -> keySoundPlayed = false); // 이 키 입력 처리가 끝나면 다시 버튼 소리를 받는다
             }
         });
+        stage.addEventFilter(KeyEvent.KEY_RELEASED, event -> heldActionKeys.remove(event.getCode()));
+        stage.focusedProperty().addListener((observable, before, focused) -> {
+            if (!focused) {
+                heldActionKeys.clear();
+            }
+        });
         stage.addEventFilter(ActionEvent.ACTION, event -> {
-            if (menuSoundsOn && !keySoundPlayed) {
+            if (menuSoundsOn && !keySoundPlayed
+                    && (p2pLobbyView == null || !p2pLobbyView.isRenderingState())) {
                 sound.playSelect();
             }
         });
@@ -205,7 +220,8 @@ public class TetrisApplication extends Application {
                         loadedSettings.isColorBlindMode(), loadedSettings.getDifficulty(),
                         loadedSettings.getBattleKeyBindings(), loadedSettings.isReducedEffects())
                         .withItemTutorialHidden(loadedSettings.isItemTutorialHidden()) // AI-assisted (item tutorial)
-                        .withSoundEnabled(loadedSettings.isSoundEnabled()); // AI-assisted (sound)
+                        .withSoundEnabled(loadedSettings.isSoundEnabled()) // AI-assisted (sound)
+                        .withHandlingSettings(loadedSettings.getHandlingSettings());
             }
             if (loadedSettings.getBattleKeyBindings().hasDuplicate()) {
                 showError(stage, "중복된 대전 키 설정이 있습니다. 기본 대전 키 설정을 사용합니다.");
@@ -213,7 +229,8 @@ public class TetrisApplication extends Application {
                         loadedSettings.isColorBlindMode(), loadedSettings.getDifficulty(),
                         BattleKeyBindings.defaults(), loadedSettings.isReducedEffects())
                         .withItemTutorialHidden(loadedSettings.isItemTutorialHidden()) // AI-assisted (item tutorial)
-                        .withSoundEnabled(loadedSettings.isSoundEnabled()); // AI-assisted (sound)
+                        .withSoundEnabled(loadedSettings.isSoundEnabled()) // AI-assisted (sound)
+                        .withHandlingSettings(loadedSettings.getHandlingSettings());
             }
             return loadedSettings;
             // AI-assisted code end
@@ -226,6 +243,7 @@ public class TetrisApplication extends Application {
     private void showP2pLobby(Stage stage) {
         closeP2pLobby();
         JavaFxP2pLobbyView view = new JavaFxP2pLobbyView(currentSettings.isColorBlindMode());
+        p2pLobbyView = view; // AI-assisted (sound)
         restorePeerAddress(view);
         P2pLobbyController controller = new P2pLobbyController(
                 Platform::runLater, state -> {
@@ -282,6 +300,7 @@ public class TetrisApplication extends Application {
             p2pLobbyController.close();
             p2pLobbyController = null;
         }
+        p2pLobbyView = null; // AI-assisted (sound)
     }
 
     private void startP2pBattle(Stage stage, JavaFxP2pLobbyView lobbyView, MatchStart start) {
@@ -539,13 +558,21 @@ public class TetrisApplication extends Application {
     // AI-assisted code end
 
     private void showSettings(Stage stage) {
+        showSettings(stage, false);
+    }
 
+    private void showSettings(Stage stage, boolean returnFromHandling) {
         JavaFxSettingsView settingsView = new JavaFxSettingsView(
                 currentSettings,
                 newSettings -> saveSettings(stage, newSettings),
                 () -> resetScoreboard(stage),
                 () -> showBattleKeySettings(stage, () -> showSettings(stage)), // AI-assisted (T17)
                 () -> showStartMenu(stage));
+        settingsView.setOnMouseRowSelection(sound::playSelect); // AI-assisted (sound)
+        settingsView.setOnOpenHandling(() -> showHandlingSettings(stage)); // AI-assisted (handling)
+        if (returnFromHandling) {
+            settingsView.selectHandlingRow();
+        }
         stage.setTitle("설정");
         stage.setScene(settingsView.getScene());
         enterMenuScreen(); // AI-assisted (sound)
@@ -574,15 +601,33 @@ public class TetrisApplication extends Application {
     }
     // AI-assisted code end
 
-    private void saveSettings(Stage stage, GameSettings newSettings) {
+    // AI-assisted code start (handling)
+    private void showHandlingSettings(Stage stage) {
+        JavaFxHandlingSettingsView view = new JavaFxHandlingSettingsView(currentSettings.getHandlingSettings(),
+                handling -> {
+                    if (saveSettings(stage, currentSettings.withHandlingSettings(handling))) {
+                        showSettings(stage, true);
+                    }
+                }, () -> showSettings(stage, true), sound::playSelect);
+        stage.setTitle("조작 감도");
+        stage.setScene(view.getScene());
+        enterMenuScreen();
+        stage.sizeToScene();
+        stage.show();
+    }
+    // AI-assisted code end
+
+    private boolean saveSettings(Stage stage, GameSettings newSettings) {
 
         try {
             settingsRepository.save(newSettings);
             currentSettings = newSettings;
             sound.setEnabled(newSettings.isSoundEnabled()); // AI-assisted (sound) 설정의 소리 켜기·끄기를 바로 반영
+            return true;
         } catch (IOException exception) {
             showError(stage, "설정을 저장하지 못했습니다.");
             showSettings(stage);
+            return false;
         }
     }
 

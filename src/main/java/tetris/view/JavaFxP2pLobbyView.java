@@ -201,6 +201,11 @@ public final class JavaFxP2pLobbyView {
         addressField.setText(address);
     }
 
+    /** 대기실 상태를 화면에 적용하는 중인지 반환한다. */
+    public boolean isRenderingState() {
+        return rendering;
+    }
+
     /** 화면 스레드에서 대기실의 최신 상태를 표시한다. */
     public void render(LobbyState state) {
         rendering = true;

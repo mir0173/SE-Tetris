@@ -325,6 +325,43 @@
     -fx-text-fill: #e0442c;
 }
 
+/* AI-assisted code start (handling) */
+.handling-group {
+    -fx-background-color: #f8fbff;
+    -fx-border-color: #14243d;
+    -fx-padding: 14px;
+}
+
+.handling-note {
+    -fx-font-size: 12px;
+    -fx-text-fill: #475e7a;
+}
+
+.handling-value {
+    -fx-background-color: #e5eefc;
+    -fx-padding: 2px 7px;
+    -fx-font-family: "IBM Plex Mono";
+    -fx-font-weight: bold;
+}
+
+#handling-settings-content .slider .track {
+    -fx-background-color: #c8d6e6;
+    -fx-background-radius: 0;
+    -fx-padding: 2px;
+}
+
+#handling-settings-content .slider .thumb {
+    -fx-background-color: #1f5fd6;
+    -fx-background-radius: 0;
+    -fx-padding: 6px;
+}
+
+#handling-settings-content .slider:focused .thumb {
+    -fx-background-color: #14243d, #1f5fd6;
+    -fx-background-insets: 0, 2px;
+}
+/* AI-assisted code end */
+
 /* ---------- 스코어보드 (시안): 붙은 버튼 칸, 줄마다 흰 카드, 1~3위 메달, 방금 기록 강조 ---------- */
 .score-tab {
     -fx-padding: 2 12 2 12;

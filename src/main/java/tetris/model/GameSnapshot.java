@@ -22,6 +22,7 @@ public class GameSnapshot {
     public static final long UNKNOWN = -1;
     private final long level;
     private final long clearedLines;
+    private final long activePieceSequence; // AI-assisted (handling)
     // AI-assisted code end
 
     public GameSnapshot(
@@ -37,13 +38,13 @@ public class GameSnapshot {
             Map<Position, Integer> ghostPieceCells,
             List<int[]> pendingGarbageRows) {
         this(cells, nextPieces, heldPiece, score, status, dropInterval, nextPieceItem, heldPieceItem,
-                clearingRows, ghostPieceCells, pendingGarbageRows, null, UNKNOWN, UNKNOWN);
+                clearingRows, ghostPieceCells, pendingGarbageRows, null, UNKNOWN, UNKNOWN, UNKNOWN);
     }
 
     public static GameSnapshot puyo(int[][] cells, long score, GameStatus status, long dropInterval,
             PuyoDisplay display) {
         return new GameSnapshot(cells, List.of(), null, score, status, dropInterval, null, null,
-                List.of(), Map.of(), List.of(), java.util.Objects.requireNonNull(display), UNKNOWN, UNKNOWN);
+                List.of(), Map.of(), List.of(), java.util.Objects.requireNonNull(display), UNKNOWN, UNKNOWN, UNKNOWN);
     }
 
     // AI-assisted code start (redesign)
@@ -54,8 +55,18 @@ public class GameSnapshot {
      * @param clearedLines 지금까지 지운 줄 수
      */
     public GameSnapshot withProgress(long level, long clearedLines) {
+        return withProgress(level, clearedLines, activePieceSequence);
+    }
+
+    /** 화면에 표시할 진행 정보와 입력 반복용 현재 블록 번호를 붙인다. */
+    GameSnapshot withProgress(long level, long clearedLines, long activePieceSequence) {
         return new GameSnapshot(cells, nextPieces, heldPiece, score, status, dropInterval, nextPieceItem,
-                heldPieceItem, clearingRows, ghostPieceCells, pendingGarbageRows, puyo, level, clearedLines);
+                heldPieceItem, clearingRows, ghostPieceCells, pendingGarbageRows, puyo, level, clearedLines,
+                activePieceSequence);
+    }
+
+    public long getActivePieceSequence() {
+        return activePieceSequence;
     }
 
     public long getLevel() {
@@ -70,10 +81,11 @@ public class GameSnapshot {
     private GameSnapshot(int[][] cells, List<PieceType> nextPieces, PieceType heldPiece, long score,
             GameStatus status, long dropInterval, Item nextPieceItem, Item heldPieceItem,
             List<Integer> clearingRows, Map<Position, Integer> ghostPieceCells, List<int[]> pendingGarbageRows,
-            PuyoDisplay puyo, long level, long clearedLines) {
+            PuyoDisplay puyo, long level, long clearedLines, long activePieceSequence) {
         this.puyo = puyo;
         this.level = level; // AI-assisted (redesign)
         this.clearedLines = clearedLines; // AI-assisted (redesign)
+        this.activePieceSequence = activePieceSequence;
         this.cells = copyCells(cells);
         this.nextPieces = List.copyOf(nextPieces);
         this.heldPiece = heldPiece;

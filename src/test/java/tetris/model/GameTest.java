@@ -130,6 +130,37 @@ class GameTest {
     }
 
     @Test
+    void shiftToWallWithoutJumpingOverAnOccupiedCell() {
+        Board board = new Board(BOARD_WIDTH, BOARD_HEIGHT);
+        board.lock(new Piece(PieceType.I, 1, 0, 0));
+        Game game = new Game(board, sequenceGenerator(PieceType.O), Difficulty.NORMAL, GameMode.NORMAL);
+        game.start();
+
+        game.handleCommand(GameCommand.SHIFT_LEFT_TO_WALL);
+        assertCellIds(game.createSnapshot(), Map.of(
+                "0,2", CELL_ID_I, "1,2", CELL_ID_I, "2,2", CELL_ID_I, "3,2", CELL_ID_I,
+                "0,3", CELL_ID_O, "0,4", CELL_ID_O, "1,3", CELL_ID_O, "1,4", CELL_ID_O));
+        game.handleCommand(GameCommand.SHIFT_RIGHT_TO_WALL);
+        assertCellIds(game.createSnapshot(), Map.of(
+                "0,2", CELL_ID_I, "1,2", CELL_ID_I, "2,2", CELL_ID_I, "3,2", CELL_ID_I,
+                "0,8", CELL_ID_O, "0,9", CELL_ID_O, "1,8", CELL_ID_O, "1,9", CELL_ID_O));
+    }
+
+    @Test
+    void changeActivePieceSequenceAfterHoldEvenWhenThePieceTypeIsTheSame() {
+        Game game = startedGame(PieceType.O);
+        long firstPiece = game.createSnapshot().getActivePieceSequence();
+        game.handleCommand(GameCommand.HOLD);
+        long nextPiece = game.createSnapshot().getActivePieceSequence();
+        assertTrue(nextPiece > firstPiece);
+
+        game.handleCommand(GameCommand.HARD_DROP);
+        long pieceBeforeSwap = game.createSnapshot().getActivePieceSequence();
+        game.handleCommand(GameCommand.HOLD);
+        assertTrue(game.createSnapshot().getActivePieceSequence() > pieceBeforeSwap);
+    }
+
+    @Test
     void stopOBlockAtRightWall() {
         Game game = startedGame(PieceType.O);
         repeatCommand(game, GameCommand.MOVE_RIGHT, 5);

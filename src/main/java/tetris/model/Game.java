@@ -58,6 +58,7 @@ public class Game implements ControlledGame {
     private long spawnedPieceCount; // 실제 생성된 블록 수
     private long gravityDropCells; // 자동 낙하 칸 수
     private long softDropCells; // 소프트 드롭 칸 수
+    private long activePieceSequence; // AI-assisted (handling): 홀드로 바뀐 블록도 구분한다
     private long hardDropCells; // 하드 드롭 칸 수
     private long score = INITIAL_SCORE;
     private long dropInterval = INITIAL_DROP_INTERVAL;
@@ -200,6 +201,8 @@ public class Game implements ControlledGame {
         switch (command) {
             case MOVE_LEFT -> repositioned = tryReplace(currentPiece.move(0, -1));
             case MOVE_RIGHT -> repositioned = tryReplace(currentPiece.move(0, 1));
+            case SHIFT_LEFT_TO_WALL -> repositioned = shiftToWall(-1);
+            case SHIFT_RIGHT_TO_WALL -> repositioned = shiftToWall(1);
             case ROTATE_CLOCKWISE -> repositioned = rotate(true);
             case ROTATE_COUNTERCLOCKWISE -> repositioned = rotate(false);
             case SOFT_DROP -> {
@@ -325,7 +328,7 @@ public class Game implements ControlledGame {
                 pendingClearRows,
                 findGhostCells(),
                 new ArrayList<>(pendingGarbageRows))
-                .withProgress(calculateLevel(), totalClearedLines); // AI-assisted (redesign) 화면 LEVEL 칸용
+                .withProgress(calculateLevel(), totalClearedLines, activePieceSequence);
     }
 
     /**
@@ -469,6 +472,22 @@ public class Game implements ControlledGame {
         return pendingGarbageRows.size();
     }
 
+    // AI-assisted code start (handling)
+    private boolean shiftToWall(int direction) {
+        Piece target = currentPiece;
+        Piece next = target.move(0, direction);
+        while (board.canPlace(next)) {
+            target = next;
+            next = target.move(0, direction);
+        }
+        if (target == currentPiece) {
+            return false;
+        }
+        currentPiece = target;
+        return true;
+    }
+    // AI-assisted code end
+
     // 한 칸 내렸으면 true, 못 내려가서 고정했으면 false
     private boolean softDrop() {
         if (tryReplace(currentPiece.move(1, 0))) {
@@ -587,6 +606,7 @@ public class Game implements ControlledGame {
             return;
         }
         currentPiece = candidate;
+        activePieceSequence++; // AI-assisted (handling)
         updateLockDelay();
     }
 
