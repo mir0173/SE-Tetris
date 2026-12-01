@@ -64,7 +64,6 @@ public final class JavaFxBattleView {
     private final Scene scene;
 
     private boolean finished; // 결과가 나왔는지
-    private boolean pauseKeyHeld; // 일시정지 키를 누르고 있는지
 
     public JavaFxBattleView(GameSettings settings, Runnable onReturnToMenu, Runnable onRematch, Runnable onExit) {
         Objects.requireNonNull(settings, "settings");
@@ -245,8 +244,8 @@ public final class JavaFxBattleView {
 
         BattleKeyRouter.Route found = route.get();
         switch (found.target()) {
-            case FIRST_PLAYER -> firstPanel.sendCommand(found.command());
-            case SECOND_PLAYER -> secondPanel.sendCommand(found.command());
+            case FIRST_PLAYER -> firstPanel.board.pressCommand(found.command());
+            case SECOND_PLAYER -> secondPanel.board.pressCommand(found.command());
             case SHARED -> handleSharedCommand(found.command());
         }
     }
@@ -257,18 +256,17 @@ public final class JavaFxBattleView {
             return;
         }
 
-        // 일시정지: 누르고 있는 동안 반복 입력은 무시하고 1P에만 보낸다. 2P는 MatchManager가 같이 멈춘다
-        if (pauseKeyHeld) {
-            return;
-        }
-        pauseKeyHeld = true;
-        firstPanel.sendCommand(GameCommand.PAUSE);
+        // 일시정지는 1P에만 보낸다. 2P는 MatchManager가 같이 멈춘다.
+        firstPanel.board.pressCommand(command);
     }
 
     private void handleKeyReleased(KeyEvent event) {
-        keyRouter.findRoute(event.getCode().name())
-                .filter(route -> route.command() == GameCommand.PAUSE)
-                .ifPresent(route -> pauseKeyHeld = false);
+        keyRouter.findRoute(event.getCode().name()).ifPresent(route -> {
+            switch (route.target()) {
+                case FIRST_PLAYER, SHARED -> firstPanel.board.releaseCommand(route.command());
+                case SECOND_PLAYER -> secondPanel.board.releaseCommand(route.command());
+            }
+        });
         if (!finished) {
             event.consume();
         }
@@ -315,7 +313,6 @@ public final class JavaFxBattleView {
     /** 플레이어 한 명의 보드. 그리기는 createEmbedded 화면이 하고, 명령은 대전 화면이 나눠 준 것만 받는다. */
     private static final class PlayerPanel implements GameView {
         private final JavaFxGameView board;
-        private Consumer<GameCommand> commandHandler;
 
         private PlayerPanel(GameSettings settings, Map<GameCommand, String> playerKeys,
                 Map<GameCommand, String> sharedKeys, String id) {
@@ -325,7 +322,8 @@ public final class JavaFxBattleView {
             keys.putAll(sharedKeys);
             GameSettings panelSettings = new GameSettings(settings.getWindowSize(), keys,
                     settings.isColorBlindMode(), settings.getDifficulty(), settings.getBattleKeyBindings(),
-                    settings.isReducedEffects()); // AI-assisted (redesign)
+                    settings.isReducedEffects())
+                    .withHandlingSettings(settings.getHandlingSettings()); // AI-assisted (handling)
 
             board = JavaFxGameView.createEmbedded(panelSettings);
             board.setKeyHelpVisible(false);
@@ -335,7 +333,7 @@ public final class JavaFxBattleView {
 
         @Override
         public void setCommandHandler(Consumer<GameCommand> commandHandler) {
-            this.commandHandler = commandHandler;
+            board.setCommandHandler(commandHandler);
         }
 
         @Override
@@ -350,18 +348,13 @@ public final class JavaFxBattleView {
 
         @Override
         public void close() {
-            // 창은 대전 화면이 닫는다
+            board.resetInput(); // 창은 대전 화면이 닫는다.
         }
 
         private javafx.scene.Parent getContent() {
             return board.getContent();
         }
 
-        private void sendCommand(GameCommand command) {
-            if (commandHandler != null) {
-                commandHandler.accept(command);
-            }
-        }
     }
 }
 // AI-assisted code end

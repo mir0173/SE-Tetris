@@ -18,6 +18,7 @@ import com.google.gson.JsonParseException;
 import javafx.scene.input.KeyCode;
 
 import tetris.settings.GameSettings;
+import tetris.settings.HandlingSettings;
 import tetris.settings.WindowSize;
 import tetris.settings.BattleKeyBindings;
 import tetris.model.GameCommand;
@@ -97,7 +98,8 @@ public class FileSettingsRepository implements SettingsRepository {
                         createKeyNameMap(battleKeys.getSharedKeys())),
                 settings.isReducedEffects(),
                 settings.isItemTutorialHidden(), // AI-assisted (item tutorial)
-                settings.isSoundEnabled()); // AI-assisted (sound)
+                settings.isSoundEnabled(), // AI-assisted (sound)
+                HandlingData.from(settings.getHandlingSettings())); // AI-assisted (handling)
     }
 
     // 명령 → 키 이름 Map을 JSON에 쓸 문자열 Map으로 바꾼다
@@ -120,7 +122,8 @@ public class FileSettingsRepository implements SettingsRepository {
                 createBattleKeyBindings(data.battleKeyBindings),
                 data.reducedEffects) // AI-assisted (redesign) 값이 없는 예전 파일이면 false(꺼짐)
                 .withItemTutorialHidden(data.itemTutorialHidden) // AI-assisted (item tutorial) 없으면 false(보여 줌)
-                .withSoundEnabled(data.soundEnabled == null || data.soundEnabled); // AI-assisted (sound) 없으면 켜짐
+                .withSoundEnabled(data.soundEnabled == null || data.soundEnabled) // AI-assisted (sound) 없으면 켜짐
+                .withHandlingSettings(data.handling == null ? HandlingSettings.DEFAULT : data.handling.toSettings());
     }
 
     // 저장된 대전 키를 묶음마다 기본값과 합친다. 대전 키가 없는 예전 파일이면 기본값을 쓴다.
@@ -204,8 +207,7 @@ public class FileSettingsRepository implements SettingsRepository {
             }
 
             String keyName = entry.getValue();
-            if (command != GameCommand.NONE
-                    && isValidKeyName(keyName)) {
+            if (command.isBindable() && isValidKeyName(keyName)) {
                 normalizedKeyBindings.put(command, keyName);
             }
         }
@@ -229,6 +231,23 @@ public class FileSettingsRepository implements SettingsRepository {
     }
     // AI-assisted code end
 
+    // AI-assisted code start (handling)
+    private record HandlingData(Integer dasMillis, Integer arrMillis, Integer softDropFactor, Integer dcdMillis) {
+        private static HandlingData from(HandlingSettings settings) {
+            return new HandlingData(settings.dasMillis(), settings.arrMillis(),
+                    settings.softDropFactor(), settings.dcdMillis());
+        }
+
+        private HandlingSettings toSettings() {
+            HandlingSettings defaults = HandlingSettings.DEFAULT;
+            return new HandlingSettings(dasMillis == null ? defaults.dasMillis() : dasMillis,
+                    arrMillis == null ? defaults.arrMillis() : arrMillis,
+                    softDropFactor == null ? defaults.softDropFactor() : softDropFactor,
+                    dcdMillis == null ? defaults.dcdMillis() : dcdMillis);
+        }
+    }
+    // AI-assisted code end
+
     private static class SettingsData {
         private final WindowSize windowSize;
         private final Map<String, String> keyBindings;
@@ -238,11 +257,12 @@ public class FileSettingsRepository implements SettingsRepository {
         private final boolean reducedEffects; // AI-assisted (redesign)
         private final boolean itemTutorialHidden; // AI-assisted (item tutorial)
         private final Boolean soundEnabled; // AI-assisted (sound) 예전 파일에는 없으므로(null) 켜짐으로 읽는다
+        private final HandlingData handling;
 
         // AI-assisted code start
         private SettingsData(WindowSize windowSize, Map<String, String> keyBindings, boolean colorBlindMode,
                 Difficulty difficulty, BattleKeyData battleKeyBindings, boolean reducedEffects,
-                boolean itemTutorialHidden, Boolean soundEnabled) {
+                boolean itemTutorialHidden, Boolean soundEnabled, HandlingData handling) {
             this.windowSize = windowSize;
             this.keyBindings = keyBindings;
             this.colorBlindMode = colorBlindMode;
@@ -251,6 +271,7 @@ public class FileSettingsRepository implements SettingsRepository {
             this.reducedEffects = reducedEffects;
             this.itemTutorialHidden = itemTutorialHidden;
             this.soundEnabled = soundEnabled;
+            this.handling = handling;
         }
         // AI-assisted code end
     }

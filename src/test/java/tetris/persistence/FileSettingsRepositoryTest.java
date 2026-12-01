@@ -22,6 +22,7 @@ import tetris.model.Difficulty;
 import tetris.model.GameCommand;
 import tetris.settings.BattleKeyBindings;
 import tetris.settings.GameSettings;
+import tetris.settings.HandlingSettings;
 import tetris.settings.WindowSize;
 
 class FileSettingsRepositoryTest {
@@ -637,6 +638,23 @@ class FileSettingsRepositoryTest {
     /**
      * GameSettings 에 equals 가 없으므로 항목을 각각 비교한다.
      */
+    @Test
+    void useDefaultHandlingForOldSettingsAndClampPartialCustomValues() throws IOException {
+        Files.writeString(settingsFile, "{\"soundEnabled\":false}");
+        assertEquals(HandlingSettings.DEFAULT, repository.load().getHandlingSettings());
+
+        Files.writeString(settingsFile, """
+                {"soundEnabled":false,"handling":{"softDropFactor":999,"arrMillis":-5},
+                "keyBindings":{"SHIFT_LEFT_TO_WALL":"X"}}
+                """);
+        GameSettings loaded = repository.load();
+        assertEquals(new HandlingSettings(120, 0, 20, 0), loaded.getHandlingSettings());
+        assertFalse(loaded.isSoundEnabled());
+        assertFalse(loaded.getKeyBindings().containsKey(GameCommand.SHIFT_LEFT_TO_WALL));
+        repository.save(loaded);
+        assertSameSettings(loaded, repository.load());
+    }
+
     private void assertSameSettings(GameSettings expected, GameSettings actual) {
         assertEquals(expected.getWindowSize(), actual.getWindowSize());
         assertEquals(expected.isColorBlindMode(), actual.isColorBlindMode());
@@ -645,6 +663,7 @@ class FileSettingsRepositoryTest {
         assertEquals(expected.isReducedEffects(), actual.isReducedEffects());
         assertEquals(expected.isItemTutorialHidden(), actual.isItemTutorialHidden());
         assertEquals(expected.isSoundEnabled(), actual.isSoundEnabled()); // AI-assisted (sound)
+        assertEquals(expected.getHandlingSettings(), actual.getHandlingSettings());
     }
 
     /**

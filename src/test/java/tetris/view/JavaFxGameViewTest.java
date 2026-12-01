@@ -861,7 +861,7 @@ class JavaFxGameViewTest {
     }
 
     @Test
-    void keepRepeatedMovementKeys() throws Exception {
+    void acceptRepeatedTapsWithoutUsingOsRepeats() throws Exception {
         runOnFxThread(() -> {
             Stage stage = new Stage();
 
@@ -873,6 +873,11 @@ class JavaFxGameViewTest {
 
                 pressKey(stage, KeyCode.LEFT);
                 pressKey(stage, KeyCode.LEFT);
+                assertEquals(List.of(GameCommand.MOVE_LEFT), commands);
+
+                releaseKey(stage, KeyCode.LEFT);
+                pressKey(stage, KeyCode.LEFT);
+                releaseKey(stage, KeyCode.LEFT);
 
                 assertEquals(
                         List.of(GameCommand.MOVE_LEFT, GameCommand.MOVE_LEFT),

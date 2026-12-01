@@ -31,16 +31,16 @@ class GameSettingsTest {
     }
 
     @Test
-    void provideDefaultKeyForEveryCommandExceptNone() {
+    void provideDefaultKeyForEveryBindableCommand() {
         // given
         Map<GameCommand, String> defaultKeyBindings = GameSettings.getDefaultKeyBindings();
 
         // when & then: 명령이 새로 추가됐는데 기본 키를 빠뜨리면 이 테스트가 실패한다
         for (GameCommand command : GameCommand.values()) {
-            if (command == GameCommand.NONE) {
-                assertFalse(defaultKeyBindings.containsKey(command));
-            } else {
+            if (command.isBindable()) {
                 assertNotNull(defaultKeyBindings.get(command), command + " 의 기본 키가 없다");
+            } else {
+                assertFalse(defaultKeyBindings.containsKey(command));
             }
         }
     }

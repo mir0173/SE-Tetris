@@ -57,8 +57,9 @@ class JavaFxSettingsViewTest {
     private static final int MOVE_LEFT_ROW = 7;
     private static final int MOVE_RIGHT_ROW = 8;
     private static final int BATTLE_KEYS_ROW = 16;
-    private static final int BACK_ROW = 17;
-    private static final int ROW_COUNT = 18;
+    private static final int HANDLING_ROW = 17;
+    private static final int BACK_ROW = 18;
+    private static final int ROW_COUNT = 19;
 
     private final List<GameSettings> changes = new ArrayList<>();
     private int resetScoreboardCalls;
@@ -1122,7 +1123,7 @@ class JavaFxSettingsViewTest {
             pressKey(view, KeyCode.LEFT);
 
             // then
-            assertTrue(isSelected(view, RESET_SCOREBOARD_ROW));
+            assertTrue(isSelected(view, HANDLING_ROW));
             assertEquals(0, battleKeyCalls);
             assertTrue(changes.isEmpty());
         });

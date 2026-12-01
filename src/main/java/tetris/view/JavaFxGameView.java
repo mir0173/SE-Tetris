@@ -7,10 +7,12 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 import javafx.animation.Animation;
+import javafx.animation.AnimationTimer;
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
 import javafx.animation.PauseTransition;
 import javafx.animation.TranslateTransition;
+import javafx.beans.value.ChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -31,8 +33,10 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import javafx.util.Duration;
 import tetris.model.Board;
+import tetris.model.Game;
 import tetris.model.GameCommand;
 import tetris.model.GameSnapshot;
 import tetris.model.GameStatus;
@@ -126,6 +130,16 @@ public class JavaFxGameView implements GameView {
     private VBox chainPanel;
     private Consumer<GameCommand> commandHandler;
     private boolean pauseKeyHeld;
+    // AI-assisted code start (handling)
+    private boolean gameKeysEnabled = true;
+    private final GameKeyRepeater keyRepeater;
+    private final AnimationTimer inputTimer = new AnimationTimer() {
+        @Override
+        public void handle(long now) {
+            keyRepeater.pulse(System.nanoTime());
+        }
+    };
+    // AI-assisted code end
     private TranslateTransition boardShake; // AI-assisted (redesign)
     private ParallelTransition popupAnimation; // AI-assisted (redesign)
     private GameStatus lastStatus; // AI-assisted (redesign) 바로 전 그림의 상태 (줄 삭제 시작·끝을 알아내려고)
@@ -146,6 +160,8 @@ public class JavaFxGameView implements GameView {
     private JavaFxGameView(Stage stage, GameSettings settings, boolean attachToStage) {
         this.stage = stage;
         this.keyBindings = Map.copyOf(settings.getKeyBindings());
+        this.keyRepeater = new GameKeyRepeater(settings.getHandlingSettings(), Game.getInitialDropInterval(),
+                command -> commandHandler.accept(command));
         this.scale = settings.getWindowSize().getScale();
         this.renderer = new BlockRenderer(settings.isColorBlindMode());
         this.effectsEnabled = !settings.isReducedEffects(); // AI-assisted (redesign)
@@ -179,11 +195,17 @@ public class JavaFxGameView implements GameView {
     @Override
     public void setCommandHandler(Consumer<GameCommand> commandHandler) {
         this.commandHandler = commandHandler;
+        resetInput();
     }
 
     @Override
     public void render(GameSnapshot snapshot) {
         PuyoDisplay puyo = snapshot.getPuyo();
+        gameKeysEnabled = snapshot.getStatus() != GameStatus.GAMEOVER && snapshot.getStatus() != GameStatus.QUIT;
+        if (puyo == null) {
+            keyRepeater.update(snapshot, System.nanoTime());
+            updateInputTimer();
+        }
         drawBoard(snapshot.getCells(), snapshot.getClearingRows(), snapshot.getGhostPieceCells(), puyo);
 
         if (puyo == null) {
@@ -409,6 +431,8 @@ public class JavaFxGameView implements GameView {
      * 이미 찍혀 있으면 새 도장으로 바꾼다.
      */
     public void showResultStamp(ResultStamp stamp) {
+        gameKeysEnabled = false;
+        resetInput();
         resultStamp.setText(stamp.getText());
         for (ResultStamp other : ResultStamp.values()) {
             resultStamp.getStyleClass().remove(other.getStyleClass());
@@ -446,6 +470,7 @@ public class JavaFxGameView implements GameView {
 
     @Override
     public void close() {
+        resetInput();
         if (stage != null) {
             stage.close();
         }
@@ -564,12 +589,15 @@ public class JavaFxGameView implements GameView {
             keyTarget = window;
             windowLayer = window;
         }
-        keyTarget.setOnKeyPressed(event -> handleKey(event.getCode()));
-        keyTarget.setOnKeyReleased(event -> {
-            if (mapKey(event.getCode()) == GameCommand.PAUSE) {
-                pauseKeyHeld = false;
+        keyTarget.setOnKeyPressed(event -> {
+            GameCommand command = mapKey(event.getCode());
+            if (commandHandler != null && gameKeysEnabled && command != GameCommand.NONE) {
+                event.consume();
+                pressCommand(command);
             }
         });
+        keyTarget.setOnKeyReleased(event -> releaseCommand(mapKey(event.getCode())));
+        resetInputOnFocusChange(keyTarget);
         // AI-assisted code end
 
         if (attachToStage) {
@@ -743,10 +771,15 @@ public class JavaFxGameView implements GameView {
         throw new IllegalArgumentException("Unknown cell ID: " + cellId);
     }
 
-    private void handleKey(KeyCode keyCode) {
-        GameCommand command = mapKey(keyCode);
+    // AI-assisted code start (handling)
+    void pressCommand(GameCommand command) {
+        if (command == GameCommand.NONE || commandHandler == null || !gameKeysEnabled) {
+            return;
+        }
 
-        if (command == GameCommand.NONE || commandHandler == null) {
+        if (!puyoKeysApplied) {
+            keyRepeater.press(command, System.nanoTime());
+            updateInputTimer();
             return;
         }
 
@@ -759,6 +792,54 @@ public class JavaFxGameView implements GameView {
 
         commandHandler.accept(command);
     }
+
+    void releaseCommand(GameCommand command) {
+        if (command == GameCommand.PAUSE) {
+            pauseKeyHeld = false;
+        }
+        keyRepeater.release(command, System.nanoTime());
+        updateInputTimer();
+    }
+
+    void resetInput() {
+        inputTimer.stop();
+        keyRepeater.reset();
+        pauseKeyHeld = false;
+    }
+
+    private void updateInputTimer() {
+        if (commandHandler != null && keyRepeater.isRepeating()) {
+            inputTimer.start();
+        } else {
+            inputTimer.stop();
+        }
+    }
+
+    private void resetInputOnFocusChange(Node target) {
+        ChangeListener<Object> reset = (observable, before, after) -> resetInput();
+        ChangeListener<Window> windowChanged = (observable, oldWindow, newWindow) -> {
+            if (oldWindow != null) {
+                oldWindow.focusedProperty().removeListener(reset);
+            }
+            if (newWindow != null) {
+                newWindow.focusedProperty().addListener(reset);
+            }
+            resetInput();
+        };
+        target.sceneProperty().addListener((observable, oldScene, newScene) -> {
+            if (oldScene != null) {
+                oldScene.focusOwnerProperty().removeListener(reset);
+                oldScene.windowProperty().removeListener(windowChanged);
+            }
+            if (newScene != null) {
+                newScene.focusOwnerProperty().addListener(reset);
+                newScene.windowProperty().addListener(windowChanged);
+            }
+            windowChanged.changed(null, oldScene == null ? null : oldScene.getWindow(),
+                    newScene == null ? null : newScene.getWindow());
+        });
+    }
+    // AI-assisted code end
 
     private GameCommand mapKey(KeyCode keyCode) {
         for (Map.Entry<GameCommand, String> binding : keyBindings.entrySet()) {

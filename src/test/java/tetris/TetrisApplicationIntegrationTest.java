@@ -32,10 +32,13 @@ import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Slider;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import javafx.stage.Window;
@@ -46,6 +49,7 @@ import tetris.model.GameKind;
 import tetris.model.GameMode;
 import tetris.persistence.FileScoreRepository;
 import tetris.persistence.FileSettingsRepository;
+import tetris.settings.HandlingSettings;
 import tetris.settings.WindowSize;
 import tetris.sound.Music;
 import tetris.sound.SoundEffect;
@@ -474,6 +478,27 @@ class TetrisApplicationIntegrationTest {
     }
 
     @Test
+    void playSelectSoundWhenSettingsRowIsClicked() throws Exception {
+        List<String> sounds = restartWithRecordedSound();
+        onFx(() -> {
+            clickButton("설정");
+            return null;
+        });
+        TimeUnit.MILLISECONDS.sleep(100); // 설정을 연 소리와 행 클릭 소리의 간격을 둔다
+
+        onFx(() -> {
+            sounds.clear();
+            var row = (SettingsRow) stage.getScene().lookup("#settings-difficulty");
+            Event.fireEvent(row, new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0,
+                    MouseButton.PRIMARY, 1, false, false, false, false,
+                    false, false, false, false, false, true, null));
+            assertEquals("Hard", row.getValueText());
+            assertEquals(List.of("effect SELECT"), sounds);
+            return null;
+        });
+    }
+
+    @Test
     void notPlayMenuSoundForGameKeys() throws Exception {
         // given: 게임 화면
         List<String> sounds = restartWithRecordedSound();
@@ -492,6 +517,48 @@ class TetrisApplicationIntegrationTest {
 
         // then: 메뉴 소리는 나지 않는다
         assertTrue(sounds.isEmpty(), sounds.toString());
+    }
+
+    @Test
+    void editHandlingByMouseAndKeyboardAndSaveOnlyOnApply() throws Exception {
+        FileSettingsRepository repository = new FileSettingsRepository(dataFile("settings.json"));
+        onFx(() -> {
+            clickButton("설정");
+            Node handlingRow = stage.getScene().lookup("#settings-handling");
+            Event.fireEvent(handlingRow, new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0,
+                    MouseButton.PRIMARY, 1, false, false, false, false,
+                    false, false, false, false, false, true, null));
+            Slider sdf = (Slider) stage.getScene().lookup("#handling-sdf");
+            sdf.setValue(200);
+            assertEquals(20.0, sdf.getValue());
+            assertEquals("20×", ((Label) stage.getScene().lookup("#handling-sdf-value")).getText());
+            fireKey(KeyEvent.KEY_PRESSED, KeyCode.ESCAPE);
+            fireKey(KeyEvent.KEY_PRESSED, KeyCode.ESCAPE);
+            assertNotNull(stage.getScene().lookup("#handling-sdf"));
+            fireKey(KeyEvent.KEY_RELEASED, KeyCode.ESCAPE);
+            assertNotNull(stage.getScene().lookup("#settings-content"));
+            return null;
+        });
+        assertEquals(HandlingSettings.DEFAULT, repository.load().getHandlingSettings());
+
+        onFx(() -> {
+            fireKey(KeyEvent.KEY_PRESSED, KeyCode.ENTER);
+            fireKey(KeyEvent.KEY_PRESSED, KeyCode.ENTER);
+            assertNotNull(stage.getScene().lookup("#settings-content"));
+            fireKey(KeyEvent.KEY_RELEASED, KeyCode.ENTER);
+            Slider sdf = (Slider) stage.getScene().lookup("#handling-sdf");
+            assertEquals(8.0, sdf.getValue());
+            sdf.requestFocus();
+            pressKeyOnFocused(KeyCode.RIGHT);
+            assertEquals(9.0, sdf.getValue());
+            fireKey(KeyEvent.KEY_PRESSED, KeyCode.ENTER);
+            fireKey(KeyEvent.KEY_PRESSED, KeyCode.ENTER);
+            assertNotNull(stage.getScene().lookup("#handling-sdf"));
+            fireKey(KeyEvent.KEY_RELEASED, KeyCode.ENTER);
+            assertNotNull(stage.getScene().lookup("#settings-content"));
+            return null;
+        });
+        assertEquals(new HandlingSettings(120, 33, 9, 0), repository.load().getHandlingSettings());
     }
 
     private List<String> restartWithRecordedSound() throws Exception {
@@ -573,10 +640,13 @@ class TetrisApplicationIntegrationTest {
     }
 
     private void pressKey(KeyCode keyCode) {
+        fireKey(KeyEvent.KEY_PRESSED, keyCode);
+        fireKey(KeyEvent.KEY_RELEASED, keyCode);
+    }
+
+    private void fireKey(javafx.event.EventType<KeyEvent> type, KeyCode keyCode) {
         Event.fireEvent(stage.getScene().getRoot(), new KeyEvent(
-                KeyEvent.KEY_PRESSED, "", "", keyCode, false, false, false, false));
-        Event.fireEvent(stage.getScene().getRoot(), new KeyEvent(
-                KeyEvent.KEY_RELEASED, "", "", keyCode, false, false, false, false));
+                type, "", "", keyCode, false, false, false, false));
     }
 
     private static long scoreOf(Parent panel) {

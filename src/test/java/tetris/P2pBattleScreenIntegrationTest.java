@@ -40,6 +40,9 @@ import javafx.stage.WindowEvent;
 import tetris.battle.BattleMode;
 import tetris.battle.BattleSettings;
 import tetris.model.GameKind;
+import tetris.sound.Music;
+import tetris.sound.SoundEffect;
+import tetris.sound.SoundOutput;
 import tetris.view.ItemTutorialPanel;
 
 // AI-assisted code start
@@ -53,6 +56,7 @@ class P2pBattleScreenIntegrationTest {
     private Stage clientStage;
     private TetrisApplication host;
     private TetrisApplication client;
+    private final List<SoundEffect> clientEffects = new ArrayList<>();
 
     @BeforeAll
     static void initializeJavaFx() throws Exception {
@@ -68,7 +72,20 @@ class P2pBattleScreenIntegrationTest {
             hostStage = new Stage();
             clientStage = new Stage();
             host = new TetrisApplication();
-            client = new TetrisApplication();
+            client = new TetrisApplication(new SoundOutput() {
+                @Override
+                public void loopMusic(Music music) {
+                }
+
+                @Override
+                public void stopMusic() {
+                }
+
+                @Override
+                public void playEffect(SoundEffect effect, double rate) {
+                    clientEffects.add(effect);
+                }
+            });
             host.start(hostStage);
             client.start(clientStage);
             return null;
@@ -116,6 +133,8 @@ class P2pBattleScreenIntegrationTest {
                 Node board = sender.getScene().lookup("#p2p-local-panel");
                 long started = System.nanoTime();
                 Event.fireEvent(board, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.DOWN,
+                        false, false, false, false));
+                Event.fireEvent(board, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.DOWN,
                         false, false, false, false));
                 long expected = scoreValue(localScore.getText());
                 assertTrue(expected > initialScore, "소프트드롭 점수가 증가해야 합니다.");
@@ -216,6 +235,8 @@ class P2pBattleScreenIntegrationTest {
             Node board = loserStage.getScene().lookup("#p2p-local-panel");
             for (int drop = 0; drop < 35; drop++) {
                 Event.fireEvent(board, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.SPACE,
+                        false, false, false, false));
+                Event.fireEvent(board, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.SPACE,
                         false, false, false, false));
             }
             return score(loserStage, "p2p-local-panel");
@@ -360,6 +381,21 @@ class P2pBattleScreenIntegrationTest {
         } finally {
             onFx(() -> { guide.close(); return null; });
         }
+    }
+
+    @Test
+    void suppressSelectSoundWhenHostSettingsAreAppliedOnClient() throws Exception {
+        connectPeers();
+        TimeUnit.MILLISECONDS.sleep(100); // 접속 버튼을 누른 소리와 설정 변경 사이에 간격을 둔다
+        onFx(() -> {
+            clientEffects.clear();
+            ComboBox<?> hostMode = (ComboBox<?>) hostStage.getScene().lookup("#p2p-mode");
+            hostMode.getSelectionModel().select(hostMode.getItems().indexOf(BattleMode.ITEM));
+            return null;
+        });
+
+        await(() -> ((ComboBox<?>) clientStage.getScene().lookup("#p2p-mode")).getValue() == BattleMode.ITEM);
+        assertTrue(onFx(clientEffects::isEmpty), "참가자가 조작하지 않았으므로 선택음이 없어야 한다.");
     }
 
     private void connectPeers() throws Exception {
